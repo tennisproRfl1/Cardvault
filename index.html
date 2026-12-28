@@ -51,16 +51,19 @@
       </section>
 
       <section id="scanView" class="view">
-        <div class="page-heading"><p class="eyebrow">CAMERA & PHOTO LIBRARY</p><h1>Card scanner</h1><p>Photograph one card or a whole binder page.</p></div>
-        <div class="scan-options">
-          <label class="scan-tile"><div class="scan-symbol">▣</div><strong>Single card</strong><span>Take a clear photo of one card.</span><input id="singlePhoto" type="file" accept="image/*" capture="environment"></label>
-          <label class="scan-tile"><div class="scan-symbol">▦</div><strong>Binder page</strong><span>Photograph a page with several cards.</span><input id="binderPhoto" type="file" accept="image/*" capture="environment"></label>
-        </div>
-        <div id="scanPreview" class="scan-preview hidden"><img id="previewImage" alt="Selected card photo"><div class="preview-info"><strong id="previewTitle">Photo ready</strong><p id="previewDescription">Use the card search below to match the exact printing.</p></div></div>
-        <div class="notice"><strong>How scanning works in this first build</strong><p>This version captures and previews photos, then lets you match cards against the database. Automatic visual recognition and multi-card binder detection are planned for the next scanning upgrade; this build does not pretend a photo has been identified when it has not.</p></div>
-        <button class="secondary-button full" id="goSearchFromScan">Find a card in the database</button>
+        <div class="page-heading"><p class="eyebrow">LIVE CAMERA RECOGNITION</p><h1>Card scanner</h1><p>Place one Pokémon card inside the frame. CardVault reads printed text and checks matching printings.</p></div>
+        <div class="live-scanner"><div class="camera-stage" id="cameraStage">
+          <video id="scannerVideo" autoplay muted playsinline></video>
+          <div class="camera-placeholder"><div class="camera-placeholder-icon">◎</div><strong>Camera ready when you are</strong><span>Use the rear camera and place one card in view.</span></div>
+          <div class="scan-frame"></div><div class="camera-corner top-left"></div><div class="camera-corner top-right"></div><div class="camera-corner bottom-left"></div><div class="camera-corner bottom-right"></div><div class="camera-live-tag"><i></i> LIVE SCAN</div>
+        </div><div class="scan-guidance"><span class="guidance-dot"></span><div><strong id="guidanceTitle">Ready to scan</strong><p id="guidanceText">Start the camera and keep the full card inside the frame.</p></div></div>
+        <div class="scan-controls"><button class="primary-button" id="startCamera">Start camera</button><button class="secondary-button" id="stopCamera" disabled>Stop</button></div>
+        <div class="scan-progress hidden" id="scanProgress"><div class="scan-progress-bar"><i id="scanProgressBar"></i></div><span id="scanProgressText">Preparing text recognition…</span></div></div>
+        <canvas id="scannerCanvas" class="hidden"></canvas>
+        <div id="scannerMatches" class="scanner-matches"><div class="scanner-empty"><strong>What CardVault checks</strong><p>Pokémon name, collector number, set, rarity and illustrator. Review the suggested printing before adding it.</p></div></div>
+        <div class="notice"><strong>Privacy and accuracy</strong><p>Camera frames are analysed temporarily on your device for text recognition; CardVault does not save or upload camera images. Text matching can suggest the wrong printing, especially with glare or unusual layouts, so review every result.</p></div>
+        <button class="secondary-button full" id="goSearchFromScan">Search the card database manually</button>
       </section>
-
       <section id="settingsView" class="view">
         <div class="page-heading"><p class="eyebrow">PREFERENCES</p><h1>Settings</h1><p>CardVault keeps your collection on this device.</p></div>
         <div class="settings-card"><div><strong>Currency</strong><p>European market prices</p></div><span class="setting-value">EUR €</span></div>
@@ -81,5 +84,6 @@
   </div>
   <div id="toast" class="toast" role="status"></div>
   <script src="app.js"></script>
+  <script src="scanner.js"></script>
 </body>
 </html>

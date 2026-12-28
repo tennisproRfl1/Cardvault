@@ -70,9 +70,10 @@ async function addCard(card){
  const price=priceFor(card,'normal');
  const condition=prompt('Card condition (choose a description): Near Mint, Lightly Played, Moderately Played, Heavily Played or Damaged','Unverified');
  const safeCondition=(condition||'Unverified').trim()||'Unverified';
- collection.push({key,id:card.id,name:card.name,localId:card.localId,setName:card.set?.name||'',image:card.image?card.image+'/low.webp':'',price,quantity:1,variant:'normal',condition:safeCondition,addedAt:new Date().toISOString()});
+ collection.push({key,id:card.id,name:card.name,localId:card.localId,setName:card.set?.name||'',rarity:card.rarity||'',illustrator:card.illustrator||'',category:card.category||card.types?.join(', ')||'',image:card.image?card.image+'/low.webp':'',price,quantity:1,variant:'normal',condition:safeCondition,addedAt:new Date().toISOString()});
  save();showToast('Card added to your collection');
 }
+window.CardVaultAddCard=addCard;
 function handlePhoto(input,label){
  const file=input.files?.[0];if(!file)return;
  if(file.size>12*1024*1024){showToast('Choose an image smaller than 12 MB');input.value='';return}
