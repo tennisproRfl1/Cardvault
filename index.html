@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f5f7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="CardVault">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="stylesheet" href="styles.css">
+  <title>CardVault</title>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand"><div class="brand-mark">CV</div><div><div class="brand-name">CardVault</div><div class="brand-sub">YOUR COLLECTION, IN ONE PLACE</div></div></div>
+      <button class="icon-button" id="settingsBtn" aria-label="Settings">⚙</button>
+    </header>
+
+    <main>
+      <section id="homeView" class="view active">
+        <div class="welcome-row"><div><p class="eyebrow">YOUR POKÉMON COLLECTION</p><h1>Collection</h1></div><span class="live-pill"><i></i> Personal vault</span></div>
+        <div class="value-card">
+          <div class="value-top"><span>ESTIMATED COLLECTION VALUE</span><span class="currency-tag">EUR €</span></div>
+          <div class="value-number" id="totalValue">€0.00</div>
+          <div class="value-foot"><span id="pricedCount">No priced cards yet</span><span>Cardmarket reference</span></div>
+          <div class="value-glow"></div>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-card"><span class="stat-icon">▤</span><strong id="cardCount">0</strong><small>Unique cards</small></div>
+          <div class="stat-card"><span class="stat-icon">▦</span><strong id="copyCount">0</strong><small>Total copies</small></div>
+          <div class="stat-card"><span class="stat-icon">◈</span><strong id="setCount">0</strong><small>Sets represented</small></div>
+        </div>
+        <div class="section-heading"><div><p class="eyebrow">YOUR CARDS</p><h2>Recently added</h2></div><button class="text-button" data-go="collectionView">See all</button></div>
+        <div id="recentCards" class="card-list empty-state"><div class="empty-icon">✧</div><strong>Your collection starts here</strong><p>Add your first card using the search or scanner.</p><button class="primary-button" data-go="addView">Add a card</button></div>
+      </section>
+
+      <section id="collectionView" class="view">
+        <div class="page-heading"><p class="eyebrow">YOUR PERSONAL LIBRARY</p><h1>My cards</h1><p>Every card you add is saved on this device.</p></div>
+        <div class="search-wrap"><span>⌕</span><input id="collectionFilter" placeholder="Search your collection"></div>
+        <div id="collectionCards" class="card-list empty-state"><div class="empty-icon">▤</div><strong>No cards saved yet</strong><p>Search the card database to add cards.</p></div>
+      </section>
+
+      <section id="addView" class="view">
+        <div class="page-heading"><p class="eyebrow">GROW YOUR VAULT</p><h1>Add cards</h1><p>Find the exact printing before adding it to your collection.</p></div>
+        <div class="search-wrap"><span>⌕</span><input id="cardSearch" placeholder="Search Pokémon or card name"><button id="searchBtn">Search</button></div>
+        <div class="hint">Try a name such as Charizard, Pikachu or Umbreon.</div>
+        <div id="searchResults" class="result-grid"><div class="empty-state compact"><div class="empty-icon">⌕</div><p>Search the card database to get started.</p></div></div>
+      </section>
+
+      <section id="scanView" class="view">
+        <div class="page-heading"><p class="eyebrow">CAMERA & PHOTO LIBRARY</p><h1>Card scanner</h1><p>Photograph one card or a whole binder page.</p></div>
+        <div class="scan-options">
+          <label class="scan-tile"><div class="scan-symbol">▣</div><strong>Single card</strong><span>Take a clear photo of one card.</span><input id="singlePhoto" type="file" accept="image/*" capture="environment"></label>
+          <label class="scan-tile"><div class="scan-symbol">▦</div><strong>Binder page</strong><span>Photograph a page with several cards.</span><input id="binderPhoto" type="file" accept="image/*" capture="environment"></label>
+        </div>
+        <div id="scanPreview" class="scan-preview hidden"><img id="previewImage" alt="Selected card photo"><div class="preview-info"><strong id="previewTitle">Photo ready</strong><p id="previewDescription">Use the card search below to match the exact printing.</p></div></div>
+        <div class="notice"><strong>How scanning works in this first build</strong><p>This version captures and previews photos, then lets you match cards against the database. Automatic visual recognition and multi-card binder detection are planned for the next scanning upgrade; this build does not pretend a photo has been identified when it has not.</p></div>
+        <button class="secondary-button full" id="goSearchFromScan">Find a card in the database</button>
+      </section>
+
+      <section id="settingsView" class="view">
+        <div class="page-heading"><p class="eyebrow">PREFERENCES</p><h1>Settings</h1><p>CardVault keeps your collection on this device.</p></div>
+        <div class="settings-card"><div><strong>Currency</strong><p>European market prices</p></div><span class="setting-value">EUR €</span></div>
+        <div class="settings-card"><div><strong>Card database</strong><p>Card details and prices from TCGdex</p></div><span class="setting-value">Connected by API</span></div>
+        <div class="settings-card"><div><strong>Collection storage</strong><p>Stored locally in this browser</p></div><span class="setting-value">On-device</span></div>
+        <button class="secondary-button full" id="exportBtn">Export collection backup</button>
+        <button class="danger-button full" id="clearBtn">Delete all collection data</button>
+        <p class="fine-print">Market prices are estimates, not guaranteed sale prices. Condition, language, edition, grading and variant can materially change a card's value.</p>
+      </section>
+    </main>
+
+    <nav class="tabbar">
+      <button class="tab active" data-tab="homeView"><span>⌂</span><small>Home</small></button>
+      <button class="tab" data-tab="collectionView"><span>▤</span><small>Collection</small></button>
+      <button class="tab scan-tab" data-tab="scanView"><span>◎</span><small>Scan</small></button>
+      <button class="tab" data-tab="addView"><span>＋</span><small>Add</small></button>
+    </nav>
+  </div>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="app.js"></script>
+</body>
+</html>
