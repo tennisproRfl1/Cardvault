@@ -10,6 +10,7 @@ final class CameraService: NSObject, ObservableObject {
 
     let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "com.cardvault.camera")
+    private let videoOutput = AVCaptureVideoDataOutput()
     private var configured = false
     private var lastAnalysis = Date.distantPast
 
@@ -48,6 +49,18 @@ final class CameraService: NSObject, ObservableObject {
                     return
                 }
                 self.session.addInput(input)
+                self.videoOutput.alwaysDiscardsLateVideoFrames = true
+                self.videoOutput.videoSettings = [
+                    kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
+                ]
+                self.videoOutput.setSampleBufferDelegate(self, queue: self.queue)
+                if self.session.canAddOutput(self.videoOutput) {
+                    self.session.addOutput(self.videoOutput)
+                } else {
+                    self.session.commitConfiguration()
+                    Task { @MainActor in self.guidance = "Could not configure live camera analysis." }
+                    return
+                }
                 self.session.commitConfiguration()
                 self.configured = true
             }
@@ -59,9 +72,8 @@ final class CameraService: NSObject, ObservableObject {
         }
     }
 
-    // The native detector only locates card-shaped rectangles. It does NOT identify a Pokémon.
-    // The CardCorpus visual embedding and print-verification models must be integrated separately.
-    func analyse(_ pixelBuffer: CVPixelBuffer) {
+    // This detects card-shaped rectangles only. It does not identify Pokémon artwork.
+    private func analyse(_ pixelBuffer: CVPixelBuffer) {
         let now = Date()
         guard now.timeIntervalSince(lastAnalysis) > 0.5 else { return }
         lastAnalysis = now
@@ -91,5 +103,16 @@ final class CameraService: NSObject, ObservableObject {
         } catch {
             Task { @MainActor in self.guidance = "Camera analysis is temporarily unavailable." }
         }
+    }
+}
+
+extension CameraService: AVCaptureVideoDataOutputSampleBufferDelegate {
+    nonisolated func captureOutput(
+        _ output: AVCaptureOutput,
+        didOutput sampleBuffer: CMSampleBuffer,
+        from connection: AVCaptureConnection
+    ) {
+        guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        Task { @MainActor [weak self] in self?.analyse(pixelBuffer) }
     }
 }

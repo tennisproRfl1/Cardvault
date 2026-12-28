@@ -3,7 +3,7 @@ import Combine
 
 struct CollectionCard: Codable, Identifiable {
     var key: String?
-    var id: String?
+    var cardID: String?
     var name: String?
     var localId: String?
     var setName: String?
@@ -16,18 +16,25 @@ struct CollectionCard: Codable, Identifiable {
     var condition: String?
     var addedAt: String?
 
-    var stableID: String { key ?? id ?? UUID().uuidString }
-    var identifiableID: String { stableID }
-}
+    enum CodingKeys: String, CodingKey {
+        case key, name, localId, setName, rarity, illustrator, image, price, quantity, variant, condition, addedAt
+        case cardID = "id"
+    }
 
-extension CollectionCard {
-    var displayID: String { identifiableID }
+    var id: String { key ?? cardID ?? UUID().uuidString }
+    var stableID: String { id }
 }
 
 @MainActor
 final class CollectionStore: ObservableObject {
     @Published private(set) var cards: [CollectionCard] = []
-    private let storageKey = "cardvault_collection"
+    private let storageKey = "cardvault_native_collection"
+
+    init() {
+        guard let data = UserDefaults.standard.data(forKey: storageKey),
+              let saved = try? JSONDecoder().decode([CollectionCard].self, from: data) else { return }
+        cards = saved
+    }
 
     func importCardVaultBackup(_ data: Data) throws -> Int {
         let root = try JSONSerialization.jsonObject(with: data)
@@ -40,7 +47,13 @@ final class CollectionStore: ObservableObject {
         var merged = Dictionary(uniqueKeysWithValues: cards.map { ($0.stableID, $0) })
         for card in incoming { merged[card.stableID] = card }
         cards = Array(merged.values)
+        persist()
         return incoming.count
+    }
+
+    private func persist() {
+        guard let data = try? JSONEncoder().encode(cards) else { return }
+        UserDefaults.standard.set(data, forKey: storageKey)
     }
 
     enum ImportError: LocalizedError {
