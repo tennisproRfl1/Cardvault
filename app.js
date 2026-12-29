@@ -1,5 +1,5 @@
 const API='https://api.tcgdex.net/v2/en';
-const RATES_API='https://api.frankfurter.app/latest?from=EUR';
+const RATES_API='https://api.frankfurter.dev/v1/latest?base=EUR';
 const STORAGE_KEY='cardtrellis_collection_v1';
 const CURRENCY_KEY='cardtrellis_currency';
 const RATES_KEY='cardtrellis_live_rates_v1';
