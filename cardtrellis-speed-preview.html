@@ -1,0 +1,1381 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f8fb">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="CardTrellis">
+  
+  <link rel="apple-touch-icon" href="icon.svg">
+  <style>*{box-sizing:border-box}
+:root{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",sans-serif;color:#20242f;background:#f7f8fb;font-synthesis:none}
+body{margin:0;min-height:100vh;background:#f7f8fb}
+button,input,select{font:inherit}
+button{cursor:pointer}
+.app-shell{width:min(100%,620px);min-height:100vh;margin:0 auto;background:#f7f8fb;padding-bottom:94px}
+.topbar{height:74px;padding:env(safe-area-inset-top) 20px 0;display:flex;align-items:center;justify-content:space-between;background:rgba(255,255,255,.9);backdrop-filter:blur(20px);position:sticky;top:0;z-index:5;border-bottom:1px solid #e8ebf3}
+.brand{display:flex;align-items:center;gap:11px;color:#20242f;text-decoration:none}
+.brand-mark{width:39px;height:39px;border-radius:13px;background:#edf1ff;color:#5267d8;display:grid;place-items:center;font-size:12px;font-weight:800;letter-spacing:-.4px}
+.brand strong{display:block;font-size:17px;letter-spacing:-.4px}
+.brand small{display:block;margin-top:3px;color:#9298a8;font-size:8px;letter-spacing:1.1px}
+.quiet-button{border:0;background:#f0f3fb;color:#5267d8;border-radius:10px;padding:9px 11px;font-size:12px;font-weight:700}
+main{padding:25px 18px 30px}
+.view{display:none}
+.view.active{display:block;animation:fade .18s ease}
+@keyframes fade{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}
+.heading-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px}
+.eyebrow{font-size:10px;font-weight:800;letter-spacing:1.25px;color:#9aa0b0;margin:0 0 7px}
+h1,h2,p{margin-top:0}
+h1{font-size:32px;line-height:1.05;letter-spacing:-1.1px;margin-bottom:0}
+h2{font-size:19px;letter-spacing:-.4px;margin-bottom:0}
+.status-pill{background:#edf1ff;color:#5267d8;border-radius:30px;padding:7px 10px;font-size:10px;white-space:nowrap}
+.value-card{border:1px solid #dfe5f6;border-radius:22px;background:linear-gradient(135deg,#ffffff 0%,#f0f4ff 100%);padding:19px 18px 16px;box-shadow:0 12px 30px rgba(83,103,216,.08)}
+.value-card-top,.value-card-foot{display:flex;justify-content:space-between;gap:10px;color:#8f97a9;font-size:10px;letter-spacing:.35px}
+.value-card-top span:last-child{color:#5267d8;font-weight:800}
+.value-card>strong{display:block;color:#20242f;font-size:37px;letter-spacing:-1.5px;margin:12px 0 15px}
+.value-card-foot{font-size:10px;letter-spacing:0}
+.stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0 28px}
+.stat-card{background:#fff;border:1px solid #e8ebf2;border-radius:16px;padding:15px 12px;box-shadow:0 5px 16px rgba(32,36,47,.035)}
+.stat-card strong{display:block;color:#20242f;font-size:21px;letter-spacing:-.5px}
+.stat-card span{display:block;color:#8e95a5;font-size:10px;margin-top:4px}
+.section-heading{display:flex;align-items:end;justify-content:space-between;margin-bottom:10px}
+.text-button{border:0;background:none;color:#5267d8;font-size:12px;font-weight:750;padding:4px 0}
+.page-heading{margin-bottom:20px}
+.page-heading p:last-child{color:#7e8698;font-size:13px;line-height:1.5;margin:10px 0 0}
+.search-wrap{height:50px;border-radius:14px;background:#fff;border:1px solid #e2e6ef;display:flex;align-items:center;padding:0 12px;gap:9px;margin-bottom:10px}
+.search-wrap>span{color:#5267d8;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.4px}
+.search-wrap input{border:0;outline:0;flex:1;min-width:0;color:#20242f;background:transparent;font-size:14px}
+.search-wrap button{border:0;background:#5267d8;color:#fff;border-radius:9px;padding:8px 12px;font-size:12px;font-weight:750}
+.helper-text{font-size:11px;color:#9298a8;margin:8px 3px 17px}
+.card-list,.result-list{display:flex;flex-direction:column;gap:10px}
+.empty-state{background:#fff;border:1px dashed #d8deeb;border-radius:18px;padding:28px 18px;text-align:center;color:#828a9b}
+.empty-state strong{display:block;color:#303542;font-size:14px;margin:7px 0}
+.empty-state p{font-size:12px;line-height:1.5;margin:6px 0 15px}
+.empty-mark{width:30px;height:30px;border:1px solid #b9c5ec;border-radius:10px;color:#5267d8;display:grid;place-items:center;margin:0 auto;font-size:19px}
+.compact{padding:24px}
+.primary-button,.secondary-button,.danger-button{border:0;border-radius:12px;padding:13px 17px;font-size:13px;font-weight:750}
+.primary-button{background:#5267d8;color:#fff;box-shadow:0 7px 15px rgba(82,103,216,.2)}
+.secondary-button{background:#edf1ff;color:#5267d8}
+.danger-button{background:#fff0f2;color:#c44762}
+.full-button{width:100%;margin-top:12px}
+.card-row{display:flex;align-items:center;gap:11px;background:#fff;border:1px solid #e6eaf2;border-radius:16px;padding:9px;min-width:0}
+.card-row .card-art{width:56px;height:78px;flex:none}
+.card-info{flex:1;min-width:0}
+.card-info strong{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-info small{display:block;color:#858d9d;font-size:10px;line-height:1.4;margin-top:4px}
+.card-price{font-size:11px;font-weight:800;white-space:nowrap;color:#5267d8}
+.mini-button{border:0;background:#f0f3fa;color:#697287;border-radius:8px;padding:7px 8px;font-size:10px;white-space:nowrap}
+.result-card{display:flex;align-items:center;gap:11px;background:#fff;border:1px solid #e6eaf2;border-radius:16px;padding:10px;min-width:0}
+.result-card .card-art{width:67px;height:94px;flex:none}
+.result-meta{flex:1;min-width:0}
+.result-meta strong{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.result-meta p{font-size:10px;color:#858d9d;line-height:1.45;margin:5px 0}
+.result-meta .price{font-size:10px;color:#5267d8;font-weight:750}
+.add-button{border:0;background:#5267d8;color:#fff;border-radius:9px;padding:9px 10px;font-size:11px;font-weight:750;white-space:nowrap}
+.add-button:disabled{background:#e6eaf2;color:#9aa0ae;cursor:not-allowed}
+.artwork{display:grid;place-items:center;background:#f1f3f8;border-radius:9px;color:#9299aa;font-size:9px;text-align:center;padding:5px}
+.card-art{display:block;object-fit:contain;background:#f1f3f8;border-radius:9px}
+.scanner-panel{background:#fff;border:1px solid #e2e6ef;border-radius:20px;padding:10px;box-shadow:0 10px 25px rgba(32,36,47,.05)}
+.camera-stage{position:relative;overflow:hidden;border-radius:15px;background:#eaf0ff;aspect-ratio:4/5;max-height:430px;display:grid;place-items:center}
+.camera-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;z-index:0}
+.camera-stage.camera-on video{display:block}
+.camera-placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;padding:26px;color:#5267d8;z-index:1}
+.camera-stage.camera-on .camera-placeholder{display:none}
+.camera-placeholder strong{font-size:15px}
+.camera-placeholder span{max-width:235px;color:#7e89a2;font-size:11px;line-height:1.5}
+.scan-frame{position:absolute;inset:9% 12%;border:2px solid rgba(82,103,216,.75);border-radius:14px;box-shadow:0 0 0 999px rgba(26,35,62,.16);pointer-events:none;z-index:2}
+.camera-tag{position:absolute;top:12px;z-index:3;left:12px;background:#fff;color:#5267d8;border:1px solid #dce3fb;border-radius:20px;padding:6px 9px;font-size:9px;font-weight:800;letter-spacing:.6px}
+.scan-guidance{display:flex;align-items:center;gap:10px;padding:13px 3px 9px}
+.guidance-dot{width:9px;height:9px;border-radius:50%;background:#5267d8;flex:none;box-shadow:0 0 0 4px #5267d81a}
+.scan-guidance strong{font-size:12px}.scan-guidance p{font-size:10px;color:#858d9d;margin:3px 0 0;line-height:1.45}
+.scan-controls{display:flex;gap:8px}.scan-controls button:first-child{flex:1}.scan-controls button:disabled{opacity:.45}
+.scan-progress{padding:10px 2px 3px;color:#858d9d;font-size:10px}.scan-progress>div{height:4px;background:#edf0f5;border-radius:9px;overflow:hidden;margin-bottom:7px}.scan-progress i{display:block;width:0;height:100%;background:#5267d8;transition:width .2s}
+.info-card,.notice-card{background:#fff;border:1px solid #e5e9f1;border-radius:15px;padding:15px}
+.info-card strong,.notice-card strong{font-size:12px}.info-card p,.notice-card p{color:#858d9d;font-size:11px;line-height:1.5;margin:6px 0 0}
+.notice-card{margin-top:14px;background:#f1f4ff;border-color:#dfe6ff}.notice-card strong{color:#5267d8}
+.setting-row{display:flex;align-items:center;justify-content:space-between;gap:15px;background:#fff;border:1px solid #e5e9f1;border-radius:14px;padding:15px;margin-bottom:9px}
+.setting-row span:first-child{min-width:0}.setting-row strong{display:block;font-size:13px}.setting-row small{display:block;color:#858d9d;font-size:10px;margin-top:4px;line-height:1.4}
+.setting-row select{border:1px solid #dfe4ef;border-radius:9px;background:#f7f8fb;color:#5267d8;padding:8px 9px;font-size:11px;font-weight:750}
+.setting-value{font-size:10px;color:#5267d8;text-align:right;white-space:nowrap}
+.fine-print{color:#9aa0ae;font-size:10px;line-height:1.5;margin:17px 3px}
+.hidden{display:none!important}
+.tabbar{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(620px,100%);height:calc(68px + env(safe-area-inset-bottom));padding:7px 10px env(safe-area-inset-bottom);display:flex;justify-content:space-around;align-items:center;background:rgba(255,255,255,.95);backdrop-filter:blur(20px);border-top:1px solid #e3e7ef;z-index:10}
+.tab{border:0;background:none;color:#9aa0ae;min-width:58px;padding:10px 7px;font-size:11px;font-weight:700}
+.tab.active{color:#5267d8}.scan-tab{background:#edf1ff;color:#5267d8;border-radius:12px}
+.toast{position:fixed;left:50%;bottom:88px;transform:translate(-50%,12px);opacity:0;background:#fff;color:#303542;border:1px solid #dfe4ef;box-shadow:0 10px 25px rgba(32,36,47,.14);padding:11px 15px;border-radius:12px;font-size:12px;z-index:20;transition:.2s;pointer-events:none;max-width:90%;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media(min-width:660px){body{padding:20px 0}.app-shell{border-radius:28px;overflow:hidden;min-height:calc(100vh - 40px);box-shadow:0 20px 60px rgba(32,36,47,.08)}.tabbar{bottom:20px;border-radius:0 0 28px 28px}}
+
+.collection-tools{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin:12px 0 15px}
+.collection-tools label{display:flex;align-items:center;gap:6px;min-width:0;background:#fff;border:1px solid #e2e6ef;border-radius:12px;padding:8px 9px}
+.collection-tools label span{font-size:9px;text-transform:uppercase;letter-spacing:.35px;color:#9298a8;font-weight:800}
+.collection-tools select{border:0;outline:0;min-width:0;flex:1;background:transparent;color:#5267d8;font-size:10px;font-weight:750}
+.compact-button{padding:9px 10px;white-space:nowrap;margin:0}
+.details-button{margin-top:5px}
+.set-list{display:flex;flex-direction:column;gap:10px}
+.set-card{background:#fff;border:1px solid #e5e9f1;border-radius:16px;padding:15px}
+.set-card-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.set-card strong{font-size:14px}
+.set-card small{display:block;color:#858d9d;font-size:10px;margin-top:5px}
+.set-count{color:#5267d8;font-size:11px;font-weight:800;white-space:nowrap}
+.progress-track{height:6px;background:#edf0f5;border-radius:9px;overflow:hidden;margin-top:13px}
+.progress-track i{display:block;height:100%;width:100%;background:#aab8f3;border-radius:9px}
+.set-note{color:#9298a8;font-size:10px;line-height:1.45;margin:8px 0 0}
+.status-card{background:#f1f4ff;border:1px solid #dfe6ff;border-radius:15px;padding:15px;margin-top:12px}
+.status-card strong{font-size:12px;color:#5267d8}
+.status-card p{color:#707a92;font-size:11px;line-height:1.5;margin:6px 0 0}
+.modal{position:fixed;inset:0;background:rgba(31,37,55,.28);z-index:30;display:grid;place-items:end center;padding:18px}
+.modal-card{width:min(100%,620px);max-height:min(88vh,720px);overflow:auto;background:#fff;border-radius:22px;padding:18px;box-shadow:0 20px 60px rgba(32,36,47,.2)}
+.modal-head{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:14px}
+.modal-head h2{font-size:20px;max-width:85%}
+.modal-close{border:0;background:#f0f3fa;color:#697287;width:32px;height:32px;border-radius:10px;font-size:18px}
+.detail-layout{display:grid;grid-template-columns:112px 1fr;gap:15px;align-items:start}
+.detail-layout .card-art{width:112px;height:156px}
+.detail-copy p{color:#858d9d;font-size:11px;line-height:1.5;margin:7px 0 0}
+.detail-meta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
+.detail-field{background:#f7f8fb;border-radius:11px;padding:10px}
+.detail-field span{display:block;color:#9298a8;font-size:9px;text-transform:uppercase;letter-spacing:.4px}
+.detail-field strong{display:block;color:#303542;font-size:11px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.detail-editor{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.detail-editor label{color:#9298a8;font-size:9px;text-transform:uppercase;letter-spacing:.4px;font-weight:800}
+.detail-editor select{display:block;width:100%;margin-top:5px;border:1px solid #dfe4ef;border-radius:9px;background:#fff;padding:9px;font-size:11px;color:#303542}
+@media(max-width:390px){.collection-tools{grid-template-columns:1fr 1fr}.collection-tools .compact-button{grid-column:1 / -1}.detail-layout{grid-template-columns:88px 1fr}.detail-layout .card-art{width:88px;height:123px}}
+
+.capture-preview{display:flex;align-items:center;gap:10px;background:#f1f4ff;border:1px solid #dfe6ff;border-radius:14px;padding:10px;margin-top:10px}
+.capture-preview img{width:48px;height:68px;border-radius:8px;object-fit:cover;background:#e6eaf2}
+.capture-preview span{color:#66728b;font-size:10px;line-height:1.45}
+.data-fresh{color:#5267d8!important}
+.data-fallback{color:#a477b6!important}
+.sync-provider{display:flex;align-items:center;justify-content:space-between;gap:12px}
+
+.result-card-detected{border-color:#5267d8;box-shadow:0 12px 30px rgba(82,103,216,.16)}
+.recognition-source{display:block;color:#5267d8;margin-top:6px}
+.sync-email-row input{width:145px;border:1px solid #dfe5f2;border-radius:12px;padding:10px 11px;background:#fff;color:#1c2333}
+</style>
+  <title>CardTrellis</title>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" data-tab="homeView" aria-label="CardTrellis home">
+        <span class="brand-mark">CT</span>
+        <span>
+          <strong>CardTrellis</strong>
+          <small>PRIVATE CARD COLLECTION</small>
+        </span>
+      </a>
+      <button class="quiet-button" id="settingsBtn" type="button">Settings</button>
+    </header>
+
+    <main>
+      <section id="homeView" class="view active">
+        <div class="heading-row">
+          <div>
+            <p class="eyebrow">YOUR COLLECTION</p>
+            <h1>Overview</h1>
+          </div>
+          <span class="status-pill">On this device</span>
+        </div>
+
+        <div class="value-card">
+          <div class="value-card-top">
+            <span>ESTIMATED VALUE</span>
+            <span id="currencyTag">EUR €</span>
+          </div>
+          <strong id="totalValue">€0.00</strong>
+          <div class="value-card-foot">
+            <span id="pricedCount">No priced cards yet</span>
+            <span>TCGdex reference</span>
+          </div>
+        </div>
+
+        <div class="stat-grid">
+          <div class="stat-card"><strong id="cardCount">0</strong><span>Unique cards</span></div>
+          <div class="stat-card"><strong id="copyCount">0</strong><span>Total copies</span></div>
+          <div class="stat-card"><strong id="setCount">0</strong><span>Sets represented</span></div>
+        </div>
+
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">YOUR CARDS</p>
+            <h2>Recently added</h2>
+          </div>
+          <button class="text-button" type="button" data-tab="collectionView">See all</button>
+        </div>
+        <div id="recentCards" class="card-list empty-state">
+          <div class="empty-mark">+</div>
+          <strong>Your collection starts here</strong>
+          <p>No demo cards are loaded. Add a real card by searching or scanning it.</p>
+          <button class="primary-button" type="button" data-tab="addView">Add a card</button>
+        </div>
+      </section>
+
+      <section id="collectionView" class="view">
+        <div class="page-heading">
+          <p class="eyebrow">YOUR PERSONAL LIBRARY</p>
+          <h1>My cards</h1>
+          <p>Cards saved here come from your own search or scan actions.</p>
+        </div>
+        <label class="search-wrap" for="collectionFilter">
+          <span>Search</span>
+          <input id="collectionFilter" type="search" placeholder="Search your collection" autocomplete="off">
+        </label>
+        <div class="collection-tools">
+          <label><span>Sort</span><select id="collectionSort"><option value="recent">Recently added</option><option value="name">Name</option><option value="value">Value</option></select></label>
+          <label><span>Set</span><select id="collectionSetFilter"><option value="all">All sets</option></select></label>
+          <button class="secondary-button compact-button" id="setsViewBtn" type="button">Sets</button>
+        </div>
+        <div id="collectionCards" class="card-list empty-state">
+          <div class="empty-mark">+</div>
+          <strong>No cards saved yet</strong>
+          <p>Search the card database to add your first card.</p>
+        </div>
+      </section>
+
+      <section id="setsView" class="view">
+        <div class="page-heading">
+          <p class="eyebrow">COLLECTION ORGANISATION</p>
+          <h1>Sets &amp; binders</h1>
+          <p>Group the cards you own by set. Completion targets load from the TCGdex set catalogue when available.</p>
+        </div>
+        <div id="setsSummary" class="set-list empty-state">
+          <div class="empty-mark">+</div>
+          <strong>No sets represented yet</strong>
+          <p>Add a real card to start a set group.</p>
+        </div>
+        <button class="secondary-button full-button" type="button" data-tab="collectionView">Back to cards</button>
+      </section>
+
+      <section id="addView" class="view">
+        <div class="page-heading">
+          <p class="eyebrow">GROW YOUR COLLECTION</p>
+          <h1>Add a card</h1>
+          <p>Choose the exact printing and review its artwork before saving it.</p>
+        </div>
+        <div class="search-wrap">
+          <span>Search</span>
+          <input id="cardSearch" type="search" placeholder="Pokémon or card name" autocomplete="off">
+          <button id="searchBtn" type="button">Find</button>
+        </div>
+        <p class="helper-text">Try Charizard, Pikachu, Umbreon or any card name.</p>
+        <div id="searchResults" class="result-list">
+          <div class="empty-state compact">
+            <strong>Search the card database</strong>
+            <p>Each result uses artwork linked to the selected card record.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="scanView" class="view">
+        <div class="page-heading">
+          <p class="eyebrow">LIVE CAMERA</p>
+          <h1>Scan a card</h1>
+          <p>Hold a card in view. The outline follows it and a stable match is saved automatically.</p>
+        </div>
+
+        <div class="scanner-panel">
+          <div id="cameraStage" class="camera-stage">
+            <video id="scannerVideo" autoplay muted playsinline></video>
+            <div class="camera-placeholder">
+              <strong>Camera ready</strong>
+              <span>Use the rear camera and place one full card inside the blue frame.</span>
+            </div>
+            <div class="scan-frame" aria-hidden="true"></div>
+            <span class="camera-tag">LIVE</span>
+          </div>
+          <div class="scan-guidance">
+            <span class="guidance-dot" aria-hidden="true"></span>
+            <div>
+              <strong id="guidanceTitle">Ready to scan</strong>
+              <p id="guidanceText">Start the camera and keep the full card inside the frame.</p>
+            </div>
+          </div>
+          <label style="display:flex;align-items:center;gap:.5rem;margin:.75rem 0"><input id="batchScan" type="checkbox"> Rapid scan · keep camera on for the next card</label><div class="scan-controls">
+            <button class="primary-button" id="startCamera" type="button">Start camera</button>
+            <button class="secondary-button" id="stopCamera" type="button" disabled>Stop</button>
+          </div>
+          <button class="secondary-button full-button" id="captureCardBtn" type="button">Use a card photo</button>
+          <input id="captureInput" type="file" accept="image/*" capture="environment" hidden>
+          <div id="capturePreview" class="capture-preview hidden">
+            <img id="captureImage" alt="Captured card preview">
+            <span id="visualStatus">Photo is processed in your browser.</span>
+          </div>
+          <div id="scanProgress" class="scan-progress hidden">
+            <div><i id="scanProgressBar"></i></div>
+            <span id="scanProgressText">Preparing text recognition</span>
+          </div>
+        </div>
+
+        <canvas id="scannerCanvas" class="hidden"></canvas>
+        
+        <div class="notice-card"><strong>Automatic saving</strong><p>Keep one card visible. A stable match is saved to your collection and the camera stops. The value comes from the TCGdex Cardmarket reference when available. Start the camera again for the next card.</p></div>
+        <details class="notice-card"><summary>Scanner diagnostics</summary><p id="scanDiagnostics">Start the camera to see scan status.</p></details><button class="secondary-button full-button" type="button" data-tab="addView">Search manually instead</button>
+      </section>
+
+      <section id="settingsView" class="view">
+        <div class="page-heading">
+          <p class="eyebrow">PREFERENCES</p>
+          <h1>Settings</h1>
+          <p>This preview keeps collection data in this browser.</p>
+        </div>
+        <label class="setting-row" for="currencySelect">
+          <span><strong>Display currency</strong><small>Converted from the EUR market reference</small></span>
+          <select id="currencySelect"></select>
+        </label>
+        <div class="setting-row">
+          <span><strong>Card artwork</strong><small>Images are linked to the selected TCGdex card</small></span>
+          <span class="setting-value">Real artwork</span>
+        </div>
+        <div class="setting-row">
+          <span><strong>Collection storage</strong><small>Fresh CardTrellis preview storage; old demo data is not imported</small></span>
+          <span class="setting-value">On device</span>
+        </div>
+        <div class="setting-row">
+          <span><strong>Market references</strong><small id="marketDataStatus">Loading TCGdex/Cardmarket data when available</small></span>
+          <span class="setting-value" id="marketDataValue">Reference</span>
+        </div>
+        <div class="setting-row">
+          <span><strong>Exchange rates</strong><small id="rateDataStatus">Using fallback rates until refreshed</small></span>
+          <span class="setting-value" id="rateDataValue">Fallback</span>
+        </div>
+        <button class="secondary-button full-button" id="refreshDataBtn" type="button">Refresh prices and exchange rates</button>
+        <button class="secondary-button full-button" id="exportBtn" type="button">Export collection backup</button>
+        <button class="secondary-button full-button" id="importBtn" type="button">Restore a collection backup</button>
+        <input id="importInput" type="file" accept="application/json" hidden>
+        <div class="status-card">
+          <strong>Account sync setup</strong>
+          <p id="syncStatus">Supabase sync is prepared but not connected. Your collection stays on this device until an account provider is configured.</p><label class="setting-row sync-email-row"><span><strong>Sync email</strong><small>Used only to send a secure sign-in link</small></span><input id="syncEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com"></label><button class="secondary-button full-button" id="syncAccountBtn" type="button">Connect secure account</button>
+        </div>
+        <div class="status-card">
+          <strong>Prototype status</strong>
+          <p>Live reference data and set catalogue progress are connected in this draft. Continuous free recognition is active with OCR typo recovery, cached lookups, photo recognition, and an optional local visual re-ranker; no API credentials are stored in the browser.</p>
+        </div>
+        <button class="danger-button full-button" id="clearBtn" type="button">Clear CardTrellis collection</button>
+        <p class="fine-print">Backups are only imported when you select a file. No sample cards are bundled. Market values are references, not guaranteed sale prices.</p>
+      </section>
+    </main>
+
+    <nav class="tabbar" aria-label="Primary">
+      <button class="tab active" type="button" data-tab="homeView">Home</button>
+      <button class="tab" type="button" data-tab="collectionView">Cards</button>
+      <button class="tab scan-tab" type="button" data-tab="scanView">Scan</button>
+      <button class="tab" type="button" data-tab="addView">Add</button>
+    </nav>
+  </div>
+  <div id="cardDetailModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Card details">
+    <div class="modal-card" data-modal-content></div>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script>window.CARDTRELLIS_STORAGE_KEY_OVERRIDE='cardtrellis_camera_preview_v2';</script>
+<script>window.CARDTRELLIS_SYNC_CONFIG={provider:'supabase',url:'',anonKey:'',table:'cardtrellis_cards'};
+window.CARDTRELLIS_VISION_PROXY='';
+</script>
+<script>(()=> {
+const config=window.CARDTRELLIS_SYNC_CONFIG||{};
+let client=null,loading=null;
+function configured(){return config.provider==='supabase'&&config.url&&config.anonKey}
+function status(){return configured()?'Supabase is configured. Sign in to enable encrypted account-backed collection sync.':'Supabase sync is prepared but not connected. Add the project URL and public anon key outside the repository first.'}
+async function loadClient(){
+  if(client)return client;
+  if(!configured())throw Error(status());
+  if(!loading)loading=new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+    script.onload=()=>resolve(window.supabase.createClient(config.url,config.anonKey));
+    script.onerror=()=>reject(Error('Supabase client could not load'));
+    document.head.appendChild(script);
+  });
+  client=await loading;
+  return client;
+}
+async function connect(email,collectionProvider){
+  if(!email)throw Error('Enter an email address to receive the secure sign-in link.');
+  const supabase=await loadClient();
+  const redirect=location.href.split('#')[0];
+  const result=await supabase.auth.signInWithOtp({email,options:{emailRedirectTo:redirect}});
+  if(result.error)throw result.error;
+  window.CardTrellisSync.setCollectionProvider(collectionProvider);
+  return 'Check your email for the secure CardTrellis sign-in link.';
+}
+async function syncCollection(collectionProvider){
+  const supabase=await loadClient();
+  const session=(await supabase.auth.getSession()).data.session;
+  if(!session)throw Error('Sign in before syncing.');
+  const collection=collectionProvider?.()||[];
+  const rows=collection.map(card=>({user_id:session.user.id,card_key:card.key,card,updated_at:new Date().toISOString()}));
+  const table=encodeURIComponent(config.table||'cardtrellis_cards');
+  const response=await fetch(config.url+'/rest/v1/'+table+'?on_conflict=user_id,card_key',{
+    method:'POST',
+   headers:{apikey:config.anonKey,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates'},
+   body:JSON.stringify(rows)
+  });
+  if(!response.ok)throw Error('Collection sync failed with status '+response.status);
+  return rows.length;
+}
+window.CardTrellisSync={
+  status,
+  connect,
+  syncCollection,
+  setCollectionProvider(provider){window.__cardTrellisCollectionProvider=provider}
+};
+})();</script>
+<script>const API='https://api.tcgdex.net/v2/en';
+const RATES_API='https://api.frankfurter.dev/v1/latest?base=EUR';
+const STORAGE_KEY=window.CARDTRELLIS_STORAGE_KEY_OVERRIDE||'cardtrellis_collection_v1';
+const CURRENCY_KEY='cardtrellis_currency';
+const RATES_KEY='cardtrellis_live_rates_v1';
+const SETS_KEY='cardtrellis_set_catalog_v1';
+const $=selector=>document.querySelector(selector);
+const $$=selector=>[...document.querySelectorAll(selector)];
+const currencies={
+  EUR:{label:'Euro',symbol:'€',rate:1},
+  USD:{label:'US dollar',symbol:'$',rate:1.08},
+  GBP:{label:'British pound',symbol:'£',rate:.86},
+  JPY:{label:'Japanese yen',symbol:'¥',rate:162},
+  BRL:{label:'Brazilian real',symbol:'R$',rate:5.85},
+  CNY:{label:'Chinese yuan',symbol:'¥',rate:7.82},
+  CAD:{label:'Canadian dollar',symbol:'CA$',rate:1.48},
+  AUD:{label:'Australian dollar',symbol:'A$',rate:1.67},
+  CHF:{label:'Swiss franc',symbol:'CHF',rate:.96},
+  KRW:{label:'South Korean won',symbol:'₩',rate:1530}
+};
+let selectedCurrency=localStorage.getItem(CURRENCY_KEY)||'EUR';
+if(!currencies[selectedCurrency])selectedCurrency='EUR';
+let collection=loadCollection();
+let setCatalog=loadSetCatalogCache();
+let rateState=loadRateState();
+let toastTimer;
+let activeSearchController=null;
+
+function loadCollection(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');
+    return Array.isArray(saved)?saved.filter(card=>card&&card.id&&card.image):[];
+  }catch{return []}
+}
+function loadRateState(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(RATES_KEY)||'null');
+    if(saved?.rates&&typeof saved.rates==='object'){
+      Object.entries(saved.rates).forEach(([code,value])=>{if(currencies[code]&&Number.isFinite(Number(value)))currencies[code].rate=Number(value)});
+      return {live:true,updatedAt:saved.updatedAt||null};
+    }
+  }catch{}
+  return {live:false,updatedAt:null};
+}
+function loadSetCatalogCache(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(SETS_KEY)||'[]');
+    return new Map(Array.isArray(saved)?saved.map(item=>[item.id||item.name,item]):[]);
+  }catch{return new Map()}
+}
+function save(){localStorage.setItem(STORAGE_KEY,JSON.stringify(collection));renderAll()}
+function esc(value){return String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]))}
+function showToast(message){const node=$('#toast');node.textContent=message;node.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>node.classList.remove('show'),2400)}
+function go(viewId){$$('.view').forEach(view=>view.classList.toggle('active',view.id===viewId));$$('.tab').forEach(tab=>tab.classList.toggle('active',tab.dataset.tab===viewId));window.scrollTo({top:0,behavior:'smooth'})}
+function cardImageUrl(card,quality='high'){
+  const base=typeof card?.image==='string'?card.image.replace(/\/+$/,''):'';
+  if(/\.(png|webp|jpe?g)(\?|$)/i.test(base))return base;
+  return base?base+'/'+quality+'.webp':'';
+}
+function storedImageMarkup(record){
+  const source=record.image||'';
+  if(!source)return '<div class="card-art artwork">No artwork available</div>';
+  return '<img class="card-art" src="'+esc(source)+'" data-fallback="'+esc(source.replace('/high.webp','/low.webp'))+'" alt="'+esc(record.name)+' card artwork" loading="lazy">';
+}
+function cardImageMarkup(card){
+  const high=cardImageUrl(card,'high');
+  const low=cardImageUrl(card,'low');
+  if(!low)return '<div class="card-art artwork">No artwork available</div>';
+  return '<img class="card-art" src="'+esc(high)+'" data-fallback="'+esc(low)+'" alt="'+esc(card.name)+' card artwork" loading="lazy">';
+}
+function wireImageFallbacks(root=document){
+  root.querySelectorAll('img[data-fallback]').forEach(image=>{
+    image.addEventListener('error',()=>{
+      if(image.dataset.fallbackTried!=='yes'){
+        image.dataset.fallbackTried='yes';
+        image.src=image.dataset.fallback;
+        return;
+      }
+      const replacement=document.createElement('div');
+      replacement.className='card-art artwork';
+      replacement.textContent='Artwork unavailable';
+      image.replaceWith(replacement);
+    });
+  });
+}
+function priceFor(card){
+  const market=card?.pricing?.cardmarket;
+  if(!market)return null;
+  const value=market.trend??market.avg??market.low;
+  return typeof value==='number'&&Number.isFinite(value)?value:null;
+}
+function money(eur){
+  if(typeof eur!=='number'||!Number.isFinite(eur))return '—';
+  const config=currencies[selectedCurrency];
+  return new Intl.NumberFormat(undefined,{style:'currency',currency:selectedCurrency,maximumFractionDigits:selectedCurrency==='JPY'||selectedCurrency==='KRW'?0:2}).format(eur*config.rate);
+}
+function rowHTML(card){
+  return '<div class="card-row" data-card-row="'+esc(card.key)+'">'+storedImageMarkup(card)+'<div class="card-info"><strong>'+esc(card.name)+'</strong><small>'+esc(card.setName||'Unknown set')+' · #'+esc(card.localId||'?')+'<br>'+esc(card.variant||'normal')+' · Qty '+String(card.quantity||1)+'</small><button class="mini-button details-button" type="button" data-details="'+esc(card.key)+'">Details</button></div><div class="card-price">'+money(card.price)+'</div><button class="mini-button" type="button" data-remove="'+esc(card.key)+'">Remove</button></div>';
+}
+function renderAll(){
+  const unique=collection.length;
+  const copies=collection.reduce((sum,card)=>sum+(card.quantity||1),0);
+  const total=collection.reduce((sum,card)=>sum+(typeof card.price==='number'?card.price*(card.quantity||1):0),0);
+  const priced=collection.filter(card=>typeof card.price==='number').length;
+  $('#totalValue').textContent=money(total);
+  $('#currencyTag').textContent=selectedCurrency+' '+currencies[selectedCurrency].symbol;
+  $('#cardCount').textContent=unique;
+  $('#copyCount').textContent=copies;
+  $('#setCount').textContent=new Set(collection.map(card=>card.setName).filter(Boolean)).size;
+  $('#pricedCount').textContent=priced?priced+' of '+unique+' cards have a price reference':'No priced cards yet';
+  const recent=[...collection].reverse().slice(0,4);
+  $('#recentCards').className='card-list'+(recent.length?'':' empty-state');
+  $('#recentCards').innerHTML=recent.length?recent.map(rowHTML).join(''):'<div class="empty-mark">+</div><strong>Your collection starts here</strong><p>No demo cards are loaded. Add a real card by searching or scanning it.</p><button class="primary-button" type="button" data-tab="addView">Add a card</button>';
+  $('#collectionCards').className='card-list'+(collection.length?'':' empty-state');
+  populateCollectionSetFilter();
+  renderCollection();
+  renderSets();
+  wireImageFallbacks($('#recentCards'));
+  $$('[data-tab]').forEach(button=>button.onclick=()=>go(button.dataset.tab));
+}
+function wireRowActions(root){
+  if(!root)return;
+  root.querySelectorAll('[data-remove]').forEach(button=>button.onclick=()=>{collection=collection.filter(card=>card.key!==button.dataset.remove);save();showToast('Card removed')});
+  root.querySelectorAll('[data-details]').forEach(button=>button.onclick=()=>openCardDetails(button.dataset.details));
+}
+function renderCollection(){
+  const query=($('#collectionFilter')?.value||'').trim().toLowerCase();
+  const sort=($('#collectionSort')?.value||'recent');
+  const setFilter=$('#collectionSetFilter')?.value||'all';
+  const matches=collection.filter(card=>{
+    const haystack=(card.name+' '+card.setName+' '+card.localId).toLowerCase();
+    return haystack.includes(query)&&(setFilter==='all'||card.setName===setFilter);
+  }).sort((left,right)=>{
+    if(sort==='name')return (left.name||'').localeCompare(right.name||'');
+    if(sort==='value')return (Number(right.price)||0)*(right.quantity||1)-(Number(left.price)||0)*(left.quantity||1);
+    return String(right.addedAt||'').localeCompare(String(left.addedAt||''));
+  });
+  $('#collectionCards').innerHTML=matches.length?matches.map(rowHTML).join(''):'<div class="empty-mark">+</div><strong>'+(collection.length?'No matching cards':'No cards saved yet')+'</strong><p>'+(collection.length?'Try another search or filter.':'Search the card database to add your first card.')+'</p>';
+  wireRowActions($('#collectionCards'));
+  wireImageFallbacks($('#collectionCards'));
+}
+function populateCollectionSetFilter(){
+  const select=$('#collectionSetFilter');
+  if(!select)return;
+  const previous=select.value||'all';
+  const sets=[...new Set(collection.map(card=>card.setName).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  select.innerHTML='<option value="all">All sets</option>'+sets.map(set=>'<option value="'+esc(set)+'">'+esc(set)+'</option>').join('');
+  select.value=sets.includes(previous)?previous:'all';
+}
+function renderSets(){
+  const box=$('#setsSummary');
+  if(!box)return;
+  const groups=new Map();
+  collection.forEach(card=>{
+    const name=card.setName||'Unknown set';
+    const id=card.setId||card.id?.split('/')[0]||name;
+    const group=groups.get(id)||{id,name,unique:0,copies:0};
+    group.unique+=1;group.copies+=card.quantity||1;groups.set(id,group);
+  });
+  const sets=[...groups.values()].sort((a,b)=>a.name.localeCompare(b.name));
+  box.className='set-list'+(sets.length?'':' empty-state');
+  box.innerHTML=sets.length?sets.map(group=>{
+    const target=setCatalog.get(group.id)||setCatalog.get(group.name);
+    const total=Number(target?.cardCount?.total||target?.cardCount||target?.total||0);
+    const percent=total?Math.min(100,Math.round(group.unique/total*100)):0;
+    const progressLabel=total?percent+'% complete':(setCatalog.size?'Catalogue entry unavailable':'Loading catalogue');
+    return '<article class="set-card"><div class="set-card-top"><div><strong>'+esc(group.name)+'</strong><small>'+group.unique+' unique card'+(group.unique===1?'':'s')+' saved'+(total?' of '+total:'')+'</small></div><span class="set-count">'+progressLabel+'</span></div><div class="progress-track" aria-label="'+esc(group.name)+' progress"><i style="width:'+percent+'%"></i></div><p class="set-note">'+(total?'Set progress is based on the TCGdex catalogue.':'Set catalogue target is still loading or unavailable.')+'</p></article>';
+  }).join(''):'<div class="empty-mark">+</div><strong>No sets represented yet</strong><p>Add a real card to start a set group.</p>';
+}
+async function loadSetCatalog(){
+  if(setCatalog.size){renderSets();return}
+  const ids=[...new Set(collection.map(card=>card.setId||card.id?.split('/')[0]).filter(Boolean))];
+  try{
+    const response=await fetch(API+'/sets');
+    if(response.ok){
+      const sets=await response.json();
+      if(Array.isArray(sets)){
+        setCatalog=new Map(sets.map(set=>[set.id||set.name,set]));
+        sets.forEach(set=>{if(set.name)setCatalog.set(set.name,set)});
+        localStorage.setItem(SETS_KEY,JSON.stringify(sets));
+      }
+    }
+  }catch{}
+  for(const id of ids){
+    const current=setCatalog.get(id);
+    if(current?.cardCount?.total||current?.cardCount||current?.total)continue;
+    try{
+      const response=await fetch(API+'/sets/'+encodeURIComponent(id));
+      if(!response.ok)continue;
+      const set=await response.json();
+      if(set?.id||set?.name){
+        setCatalog.set(set.id||id,set);
+        if(set.name)setCatalog.set(set.name,set);
+      }
+    }catch{}
+  }
+  renderSets();
+}
+async function refreshLiveRates(){
+  try{
+    const response=await fetch(RATES_API);
+    if(!response.ok)throw Error('rate provider unavailable');
+    const payload=await response.json();
+    const rates={EUR:1};
+    Object.keys(currencies).forEach(code=>{if(code!=='EUR'&&Number.isFinite(Number(payload.rates?.[code])))rates[code]=Number(payload.rates[code])});
+    Object.entries(rates).forEach(([code,value])=>{currencies[code].rate=value});
+    const updatedAt=payload.date||new Date().toISOString();
+    localStorage.setItem(RATES_KEY,JSON.stringify({rates,updatedAt}));
+    rateState={live:true,updatedAt};
+  }catch{rateState={...rateState,live:false}}
+  renderRateStatus();
+  renderAll();
+}
+async function refreshMarketReferences(){
+  const records=collection.slice();
+  let refreshed=0;
+  for(const record of records){
+    try{
+      const response=await fetch(API+'/cards/'+encodeURIComponent(record.id));
+      if(!response.ok)continue;
+      const card=await response.json();
+      const price=priceFor(card);
+      if(price!==null){record.price=price;record.pricingUpdatedAt=new Date().toISOString();record.pricingSource='TCGdex / Cardmarket';refreshed++}
+      record.setId=record.setId||card.set?.id||record.id?.split('/')[0]||'';
+    }catch{}
+  }
+  localStorage.setItem(STORAGE_KEY,JSON.stringify(collection));
+  renderAll();
+  renderMarketStatus(refreshed);
+  return refreshed;
+}
+function renderRateStatus(){
+  const status=$('#rateDataStatus'),value=$('#rateDataValue');
+  if(!status||!value)return;
+  if(rateState.live){status.textContent='Frankfurter/ECB reference updated '+(rateState.updatedAt||'');status.className='data-fresh';value.textContent='Live reference';value.className='setting-value data-fresh'}
+  else{status.textContent='Provider unavailable; using last saved or fallback rates';status.className='data-fallback';value.textContent='Fallback';value.className='setting-value data-fallback'}
+}
+function renderMarketStatus(count=null){
+  const status=$('#marketDataStatus'),value=$('#marketDataValue');
+  if(!status||!value)return;
+  const latest=collection.map(card=>card.pricingUpdatedAt).filter(Boolean).sort().pop();
+  status.textContent=count===null?(latest?'Last refreshed '+latest:'TCGdex/Cardmarket references on search'):(count+' card reference'+(count===1?'':'s')+' refreshed');
+  value.textContent=latest?'Updated':'Reference';
+}
+function openCardDetails(key){
+  const card=collection.find(item=>item.key===key);
+  const modal=$('#cardDetailModal');
+  if(!card||!modal)return;
+  modal.querySelector('[data-modal-content]').innerHTML='<div class="modal-head"><h2>'+esc(card.name)+'</h2><button class="modal-close" id="modalClose" type="button" aria-label="Close">×</button></div><div class="detail-layout">'+storedImageMarkup(card)+'<div class="detail-copy"><strong>'+esc(card.setName||'Unknown set')+'</strong><p>Review the saved printing and your personal collection notes.</p><div class="detail-meta"><div class="detail-field"><span>Collector no.</span><strong>'+esc(card.localId||'—')+'</strong></div><div class="detail-field"><span>Rarity</span><strong>'+esc(card.rarity||'—')+'</strong></div><div class="detail-field"><span>Illustrator</span><strong>'+esc(card.illustrator||'—')+'</strong></div><div class="detail-field"><span>Reference value</span><strong>'+money(card.price)+'</strong></div></div></div></div><div class="detail-editor"><label>Condition<select data-detail-field="condition"><option value="unknown">Not graded</option><option value="near-mint">Near mint</option><option value="excellent">Excellent</option><option value="played">Played</option></select></label><label>Variant<select data-detail-field="variant"><option value="normal">Normal</option><option value="holo">Holo</option><option value="reverse-holo">Reverse holo</option><option value="first-edition">First edition</option></select></label></div><button class="primary-button full-button" type="button" data-modal-add>Another copy</button>';
+  const condition=modal.querySelector('[data-detail-field="condition"]');
+  const variant=modal.querySelector('[data-detail-field="variant"]');
+  condition.value=card.condition||'unknown';variant.value=card.variant||'normal';
+  [condition,variant].forEach(field=>field.onchange=()=>{card[field.dataset.detailField]=field.value;localStorage.setItem(STORAGE_KEY,JSON.stringify(collection));renderAll();showToast('Card details updated')});
+  modal.querySelector('[data-modal-add]').onclick=()=>addCard(card);
+  modal.querySelector('#modalClose').onclick=closeCardDetails;
+  modal.classList.remove('hidden');
+  wireImageFallbacks(modal);
+}
+function closeCardDetails(){const modal=$('#cardDetailModal');if(modal)modal.classList.add('hidden')}
+function importBackup(file){
+  if(!file)return;
+  file.text().then(raw=>{
+    const parsed=JSON.parse(raw);
+    const incoming=Array.isArray(parsed)?parsed:parsed.collection;
+    if(!Array.isArray(incoming))throw new Error('invalid backup');
+    const valid=incoming.filter(card=>card&&card.id&&card.name&&(card.image||card.imageUrl)).map(card=>({...card,key:card.key||card.id+'|'+(card.variant||'normal'),image:card.image||card.imageUrl,setId:card.setId||card.id.split('/')[0]||'',quantity:Math.max(1,Number(card.quantity)||1),source:'imported-backup'}));
+    if(!valid.length)throw new Error('empty backup');
+    const byKey=new Map(collection.map(card=>[card.key,card]));
+    valid.forEach(card=>{const existing=byKey.get(card.key);if(existing)existing.quantity=(existing.quantity||1)+card.quantity;else{byKey.set(card.key,card);collection.push(card)}});
+    localStorage.setItem(STORAGE_KEY,JSON.stringify(collection));renderAll();showToast(valid.length+' card record'+(valid.length===1?'':'s')+' restored');
+  }).catch(()=>showToast('That file is not a valid CardTrellis backup'));
+}
+async function searchCards(){
+  const query=$('#cardSearch').value.trim();
+  if(query.length<2){showToast('Enter at least two characters');return}
+  activeSearchController?.abort();
+  const controller=new AbortController();
+  activeSearchController=controller;
+  const box=$('#searchResults');
+  box.innerHTML='<div class="empty-state compact"><strong>Searching</strong><p>Loading card records and artwork.</p></div>';
+  try{
+    let briefs;
+    if(window.CardTrellisCatalogue){
+      const cards=await window.CardTrellisCatalogue(),term=query.toLowerCase();
+      briefs=cards.filter(card=>card.name.toLowerCase().includes(term))
+        .sort((a,b)=>Number(b.name.toLowerCase()===term)-Number(a.name.toLowerCase()===term)).slice(0,24);
+    }else{
+      const response=await fetch(API+'/cards?name='+encodeURIComponent(query)+'&pagination:itemsPerPage=24',{signal:controller.signal});
+      if(!response.ok)throw new Error('search failed');
+      briefs=await response.json();
+    }
+    if(!Array.isArray(briefs)||!briefs.length){box.innerHTML='<div class="empty-state compact"><strong>No cards found</strong><p>Try a different spelling.</p></div>';return}
+    const details=briefs.slice(0,24);
+    if(controller.signal.aborted)return;
+    box.innerHTML=details.map((card,index)=>{
+      const price=priceFor(card);
+      const hasArtwork=Boolean(cardImageUrl(card,'low'));
+      return '<div class="result-card">'+cardImageMarkup(card)+'<div class="result-meta"><strong>'+esc(card.name)+'</strong><p>'+esc(card.set?.name||'Set unavailable')+' · #'+esc(card.localId||'?')+'<br>'+esc(card.rarity||'Rarity not listed')+'</p><span class="price">'+(price===null?'No EUR price':'Cardmarket trend '+money(price))+'</span></div><button class="add-button" type="button" data-result-index="'+index+'" '+(hasArtwork?'':'disabled')+'>'+(hasArtwork?'Add':'No image')+'</button></div>';
+    }).join('');
+    box.querySelectorAll('[data-result-index]').forEach(button=>button.onclick=()=>{
+      const card=details[Number(button.dataset.resultIndex)];addCard(card);
+      window.CardTrellisResolveCard?.(card).then(updated=>window.CardTrellisUpdateCard?.(updated)).catch(()=>{});
+    });
+    wireImageFallbacks(box);
+  }catch(error){
+    if(error.name==='AbortError')return;
+    box.innerHTML='<div class="empty-state compact"><strong>Database unavailable</strong><p>Check your connection and try again.</p></div>';
+  }finally{
+    if(activeSearchController===controller)activeSearchController=null;
+  }
+}
+function addCard(card){
+  const image=cardImageUrl(card,'high')||cardImageUrl(card,'low');
+  if(!image){showToast('This record has no card artwork yet');return}
+  const key=card.id+'|normal';
+  const existing=collection.find(item=>item.key===key);
+  if(existing){existing.quantity=(existing.quantity||1)+1;save();showToast('Another copy added');return}
+  collection.push({key,id:card.id,name:card.name,localId:card.localId||'',setId:card.set?.id||card.id?.split('/')[0]||'',setName:card.set?.name||'',rarity:card.rarity||'',illustrator:card.illustrator||'',image,price:priceFor(card),pricingUpdatedAt:new Date().toISOString(),pricingSource:'TCGdex / Cardmarket',quantity:1,variant:'normal',source:'user-search-or-scan',addedAt:new Date().toISOString()});
+  save();
+  showToast(card.name+' added');
+}
+function setupPhotoCapture(){
+  const button=$('#captureCardBtn'),input=$('#captureInput'),preview=$('#capturePreview'),image=$('#captureImage'),status=$('#visualStatus');
+  if(!button||!input)return;
+  button.onclick=()=>input.click();
+  input.onchange=async event=>{
+    const file=event.target.files?.[0];
+    if(!file)return;
+    const url=URL.createObjectURL(file);
+    image.src=url;
+    preview.classList.remove('hidden');
+    status.textContent='Photo captured locally. Reading the card and checking possible matches.';
+    if(window.CardTrellisRecognizeImage){
+      try{
+        await window.CardTrellisRecognizeImage(file);
+        status.textContent='Photo processed locally. Review the matches below before adding a card.';
+      }catch(error){
+        status.textContent=error.message||'Photo recognition could not complete. Try the live camera or manual search.';
+      }
+    }else{
+      status.textContent='Photo preview ready. Start the camera or manual search after the scanner loads.';
+    }
+    showToast('Card photo captured locally');
+  };
+}
+function configureSyncFoundation(){
+  const status=$('#syncStatus'),email=$('#syncEmail'),button=$('#syncAccountBtn');
+  if(status)status.textContent=window.CardTrellisSync?.status?.()||'Account sync is not configured.';
+  if(!button)return;
+  button.onclick=async()=>{
+    try{
+      const message=await window.CardTrellisSync?.connect(email?.value.trim(),()=>collection);
+      if(message){status.textContent=message;showToast('Sign-in link requested')}
+    }catch(error){status.textContent=error.message||'Account sync is not ready yet.';showToast('Sync setup needs attention')}
+  };
+}
+function populateCurrencies(){
+  const select=$('#currencySelect');
+  select.innerHTML=Object.entries(currencies).map(([code,item])=>'<option value="'+code+'">'+code+' · '+item.label+'</option>').join('');
+  select.value=selectedCurrency;
+  renderRateStatus();
+  renderMarketStatus();
+  select.onchange=()=>{selectedCurrency=select.value;localStorage.setItem(CURRENCY_KEY,selectedCurrency);renderAll();showToast('Currency updated')};
+}
+$('#settingsBtn').onclick=()=>go('settingsView');
+$('#collectionFilter').oninput=renderCollection;
+$('#collectionSort').onchange=renderCollection;
+$('#collectionSetFilter').onchange=renderCollection;
+$('#setsViewBtn').onclick=()=>go('setsView');
+$('#refreshDataBtn').onclick=async()=>{showToast('Refreshing market data');await refreshLiveRates();const count=await refreshMarketReferences();showToast(count+' market reference'+(count===1?'':'s')+' refreshed')};
+$('#searchBtn').onclick=searchCards;
+$('#cardSearch').onkeydown=event=>{if(event.key==='Enter')searchCards()};
+$('#exportBtn').onclick=()=>{
+  const blob=new Blob([JSON.stringify({app:'CardTrellis',version:1,exportedAt:new Date().toISOString(),collection},null,2)],{type:'application/json'});
+  const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download='cardtrellis-backup.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);showToast('Backup exported');
+};
+$('#importBtn').onclick=()=>$('#importInput').click();
+$('#importInput').onchange=event=>{importBackup(event.target.files?.[0]);event.target.value=''};
+$('#clearBtn').onclick=()=>{if(confirm('Clear every CardTrellis card saved in this browser?')){collection=[];save();showToast('Collection cleared')}};
+$('#cardDetailModal').onclick=event=>{if(event.target.id==='cardDetailModal')closeCardDetails()};
+window.CardTrellisAddCard=addCard;
+window.CardTrellisUpdateCard=card=>{
+  const record=collection.find(item=>item.id===card.id);
+  if(!record)return;
+  const price=priceFor(card);
+  if(price!==null){record.price=price;record.pricingUpdatedAt=new Date().toISOString();record.pricingSource='TCGdex / Cardmarket'}
+  if(card.set?.name)record.setName=card.set.name;
+  if(card.rarity)record.rarity=card.rarity;
+  save();
+};
+window.CardTrellisCardImage=cardImageUrl;
+window.CardTrellisCollection=()=>collection;
+window.CardTrellisSync?.setCollectionProvider(()=>collection);
+populateCurrencies();
+setupPhotoCapture();
+configureSyncFoundation();
+renderAll();
+refreshLiveRates();
+loadSetCatalog();
+
+</script>
+<script>(()=>{
+const api='https://api.tcgdex.net/v2/en';
+const indexBase='https://raw.githubusercontent.com/tennisproRfl1/Cardvault/8b1ff4c26f9d8e853b618f1ef79ca57706db586c/visual-index/';
+const dataBase='https://raw.githubusercontent.com/tennisproRfl1/Cardvault/codex/cardtrellis-speed-catalogue/';
+const element=id=>document.getElementById(id);
+const video=element('scannerVideo'),stage=element('cameraStage');
+const frame=document.createElement('canvas'),context=frame.getContext('2d',{willReadFrequently:true});
+const crop=document.createElement('canvas'),cropContext=crop.getContext('2d',{willReadFrequently:true});
+const tracking=document.createElement('canvas'),trackingContext=tracking.getContext('2d',{willReadFrequently:true});
+const detection=document.createElement('canvas'),detectionContext=detection.getContext('2d',{willReadFrequently:true});
+let stream=null,workerPromise=null,timer=null,generation=0,indexPromise=null,lastId='',lastSeen=0;
+let visualPromise=null,lookup=null,trackedBox=null,trackedAt=0;
+let lastBatchId='',missingBatchFrames=0;
+let stableFrames=0;
+const outline=document.createElementNS('http://www.w3.org/2000/svg','svg');
+const polygon=document.createElementNS('http://www.w3.org/2000/svg','path');
+outline.setAttribute('preserveAspectRatio','xMidYMid slice');
+outline.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;display:none';
+polygon.setAttribute('fill','rgba(82,103,216,.10)');polygon.setAttribute('stroke','#5267d8');
+polygon.setAttribute('stroke-width','3');polygon.setAttribute('vector-effect','non-scaling-stroke');
+outline.appendChild(polygon);stage.appendChild(outline);
+function updateOutline(box,width,height){
+  if(!box){outline.style.display='none';return}
+  outline.setAttribute('viewBox','0 0 '+width+' '+height);
+  const points=box.corners||[{x:box.x,y:box.y},{x:box.x+box.width,y:box.y},{x:box.x+box.width,y:box.y+box.height},{x:box.x,y:box.y+box.height}];
+  const rounded=points.map((point,index)=>{
+    const previous=points[(index+3)%4],next=points[(index+1)%4];
+    const toward=other=>{
+      const length=Math.hypot(other.x-point.x,other.y-point.y)||1;
+      const radius=Math.min(length*.18,Math.min(width,height)*.025);
+      return {x:point.x+(other.x-point.x)*radius/length,y:point.y+(other.y-point.y)*radius/length};
+    };
+    return {entry:toward(previous),corner:point,exit:toward(next)};
+  });
+  const coordinates=point=>point.x.toFixed(2)+' '+point.y.toFixed(2);
+  polygon.setAttribute('d','M '+coordinates(rounded[0].entry)+' '+rounded.map((part,index)=>
+    (index?'L '+coordinates(part.entry)+' ':'')+'Q '+coordinates(part.corner)+' '+coordinates(part.exit)
+  ).join(' ')+' Z');
+  polygon.setAttribute('stroke',box.detected?'#5267d8':'#a0a9ba');
+  outline.style.display='block';
+}
+const details=new Map(),detailReady=new Map(),features=new Map();
+function guide(title,message){element('guidanceTitle').textContent=title;element('guidanceText').textContent=message}
+function diagnostic(message){
+  const output=element('scanDiagnostics');if(output)output.textContent=message;
+}
+function progress(show,message=''){element('scanProgress').classList.toggle('hidden',!show);element('scanProgressText').textContent=message}
+function normalize(value){return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'')}
+function distance(left,right){
+  const row=Array.from({length:right.length+1},(_,index)=>index);
+  for(let index=1;index<=left.length;index++){
+    let diagonal=row[0];row[0]=index;
+    for(let column=1;column<=right.length;column++){
+      const previous=row[column];row[column]=Math.min(row[column]+1,row[column-1]+1,diagonal+(left[index-1]===right[column-1]?0:1));diagonal=previous;
+    }
+  }
+  return row[right.length];
+}
+function similarity(left,right){return 1-distance(left,right)/Math.max(left.length,right.length,1)}
+async function getJson(url){const response=await fetch(url);if(!response.ok)throw Error('Card catalogue unavailable ('+response.status+')');return response.json()}
+function catalogue(){
+  if(!indexPromise)indexPromise=Promise.resolve(window.CARDTRELLIS_EMBEDDED_CATALOGUE||
+    getJson(dataBase+'catalogue-parts/manifest.json').then(parts=>Promise.all(parts.map(part=>getJson(dataBase+'catalogue-parts/'+part)))).then(parts=>parts.flat())
+  ).then(cards=>{
+    if(!Array.isArray(cards)||!cards.length)throw Error('Empty card catalogue');
+    lookup=new Map(cards.map(card=>[card.id,card]));
+    return cards;
+  }).catch(error=>{indexPromise=null;throw error});
+  return indexPromise;
+}
+function getWorker(){
+  if(!workerPromise)workerPromise=(async()=>{
+    if(!window.Tesseract)await new Promise((resolve,reject)=>{
+      const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+      script.onload=resolve;script.onerror=()=>reject(Error('Text recognition could not load'));document.head.appendChild(script);
+    });
+    const worker=await window.Tesseract.createWorker('eng',1);
+    await worker.setParameters({tessedit_pageseg_mode:'7'});
+    return worker;
+  })().catch(error=>{workerPromise=null;throw error});
+  return workerPromise;
+}
+function dimensions(source){return [source.videoWidth||source.naturalWidth||source.width,source.videoHeight||source.naturalHeight||source.height]}
+function draw(source){
+  const [width,height]=dimensions(source);if(!width||!height)throw Error('Camera image is not ready');
+  const scale=Math.min(1,900/Math.max(width,height));frame.width=Math.round(width*scale);frame.height=Math.round(height*scale);
+  context.drawImage(source,0,0,frame.width,frame.height);
+  if(source===video&&trackedBox&&performance.now()-trackedAt<450){
+    const corners=trackedBox.map(point=>({x:point.x*frame.width,y:point.y*frame.height}));
+    const xs=corners.map(point=>point.x),ys=corners.map(point=>point.y),x=Math.min(...xs),y=Math.min(...ys);
+    return {x,y,width:Math.max(...xs)-x,height:Math.max(...ys)-y,corners,detected:true};
+  }
+  return locate(frame,context,source!==video);
+}
+function locate(surface,painter,isPhoto=false){
+  const width=surface.width,height=surface.height;
+  const scale=Math.min(1,360/Math.max(width,height));
+  const cols=Math.max(1,Math.round(width*scale)),rows=Math.max(1,Math.round(height*scale));
+  detection.width=cols;detection.height=rows;
+  detectionContext.drawImage(surface,0,0,cols,rows);
+  const pixels=detectionContext.getImageData(0,0,cols,rows).data;
+  const gray=new Float32Array(cols*rows),yellow=new Uint8Array(cols*rows);
+  for(let index=0;index<gray.length;index++){
+    const offset=index*4,red=pixels[offset],green=pixels[offset+1],blue=pixels[offset+2];
+    gray[index]=red*.299+green*.587+blue*.114;
+    yellow[index]=red>135&&green>105&&red>blue*1.22&&green>blue*1.18&&red>green*.88?1:0;
+  }
+  const gradient=new Float32Array(gray.length),histogram=new Uint32Array(256);
+  for(let y=1;y<rows-1;y++)for(let x=1;x<cols-1;x++){
+    const index=y*cols+x;
+    const value=Math.min(255,Math.abs(gray[index+1]-gray[index-1])+Math.abs(gray[index+cols]-gray[index-cols]));
+    gradient[index]=value;histogram[Math.round(value)]++;
+  }
+  let threshold=0,count=0;
+  for(;threshold<255;threshold++){count+=histogram[threshold];if(count>gray.length*.82)break}
+  threshold=Math.max(20,threshold);
+  const edges=Uint8Array.from(gradient,value=>value>=threshold?1:0);
+  function cross(origin,a,b){return (a.x-origin.x)*(b.y-origin.y)-(a.y-origin.y)*(b.x-origin.x)}
+  function hull(points){
+    points.sort((a,b)=>a.x-b.x||a.y-b.y);
+    const lower=[],upper=[];
+    for(const point of points){while(lower.length>=2&&cross(lower.at(-2),lower.at(-1),point)<=0)lower.pop();lower.push(point)}
+    for(const point of points.slice().reverse()){while(upper.length>=2&&cross(upper.at(-2),upper.at(-1),point)<=0)upper.pop();upper.push(point)}
+    return lower.slice(0,-1).concat(upper.slice(0,-1));
+  }
+  const area=points=>Math.abs(points.reduce((sum,point,index)=>{
+    const next=points[(index+1)%points.length];return sum+point.x*next.y-next.x*point.y;
+  },0))/2;
+  const length=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  let best=null,bestScore=0;
+  for(const [mask,weight] of [[yellow,1.12],[edges,1]]){
+    const expanded=new Uint8Array(gray.length);
+    for(let y=1;y<rows-1;y++)for(let x=1;x<cols-1;x++)if(mask[y*cols+x]){
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)expanded[(y+dy)*cols+x+dx]=1;
+    }
+    const queue=new Int32Array(gray.length);
+    for(let start=0;start<expanded.length;start++){
+      if(!expanded[start])continue;
+      let head=0,tail=1;queue[0]=start;expanded[start]=0;
+      const minimum=new Int32Array(rows).fill(cols),maximum=new Int32Array(rows).fill(-1);
+      while(head<tail){
+        const index=queue[head++],x=index%cols,y=Math.floor(index/cols);
+        minimum[y]=Math.min(minimum[y],x);maximum[y]=Math.max(maximum[y],x);
+        for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+          const next=index+dy*cols+dx;
+          if(x+dx<0||x+dx>=cols||y+dy<0||y+dy>=rows||!expanded[next])continue;
+          expanded[next]=0;queue[tail++]=next;
+        }
+      }
+      if(tail<Math.min(cols,rows)*.65)continue;
+      const points=[];
+      for(let y=0;y<rows;y++)if(maximum[y]>=0){points.push({x:minimum[y],y},{x:maximum[y],y})}
+      const polygon=hull(points),hullArea=area(polygon);
+      if(hullArea<cols*rows*.055||hullArea>cols*rows*.94)continue;
+      while(polygon.length>4){
+        let smallest=Infinity,remove=0;
+        for(let index=0;index<polygon.length;index++){
+          const value=Math.abs(cross(polygon[(index+polygon.length-1)%polygon.length],polygon[index],polygon[(index+1)%polygon.length]));
+          if(value<smallest){smallest=value;remove=index}
+        }
+        polygon.splice(remove,1);
+      }
+      if(polygon.length!==4)continue;
+      const first=polygon.reduce((bestIndex,point,index)=>point.x+point.y<polygon[bestIndex].x+polygon[bestIndex].y?index:bestIndex,0);
+      const quad=polygon.map((_,index)=>polygon[(first+index)%4]);
+      const sides=quad.map((point,index)=>length(point,quad[(index+1)%4]));
+      const horizontal=(sides[0]+sides[2])/2,vertical=(sides[1]+sides[3])/2;
+      const ratio=horizontal/vertical,rectangularity=area(quad)/hullArea;
+      if(ratio<.48||ratio>.98||rectangularity<.78||Math.min(...sides)<12)continue;
+      const balance=Math.min(sides[0],sides[2])/Math.max(sides[0],sides[2])
+        *Math.min(sides[1],sides[3])/Math.max(sides[1],sides[3]);
+      const score=weight*rectangularity*balance*Math.exp(-Math.abs(Math.log(ratio/.716)))*Math.pow(hullArea/(cols*rows),.35);
+      if(score>bestScore&&score>.22){bestScore=score;best=quad}
+    }
+  }
+  if(!best&&isPhoto&&Math.abs(width/height-.716)<.045)best=[{x:0,y:0},{x:cols-1,y:0},{x:cols-1,y:rows-1},{x:0,y:rows-1}];
+  if(best){
+    const corners=best.map(point=>({x:point.x*width/cols,y:point.y*height/rows}));
+    const xs=corners.map(point=>point.x),ys=corners.map(point=>point.y);
+    const x=Math.min(...xs),y=Math.min(...ys);
+    return {x,y,width:Math.max(...xs)-x,height:Math.max(...ys)-y,corners,detected:true};
+  }
+  return {x:0,y:0,width,height,detected:false};
+}
+let trackingHandle=null,lastTracking=0,trackedPoints=null,pendingPoints=null,pendingCount=0,lastDetection=0;
+function smoothOutline(box,width,height,time){
+  if(!box.detected){
+    if(time-lastDetection>350){trackedPoints=null;pendingPoints=null;pendingCount=0;updateOutline(null)}
+    return;
+  }
+  lastDetection=time;
+  const incoming=box.corners.map(point=>({x:point.x/width,y:point.y/height}));
+  const difference=(left,right)=>Math.max(...left.map((point,index)=>Math.hypot(point.x-right[index].x,point.y-right[index].y)));
+  if(!trackedPoints)trackedPoints=incoming;
+  else if(difference(trackedPoints,incoming)>.20){
+    pendingCount=pendingPoints&&difference(pendingPoints,incoming)<.07?pendingCount+1:1;
+    pendingPoints=incoming;
+    if(pendingCount>=3){trackedPoints=incoming;pendingPoints=null;pendingCount=0}
+  }else{
+    pendingPoints=null;pendingCount=0;
+    trackedPoints=trackedPoints.map((point,index)=>({x:point.x*.72+incoming[index].x*.28,y:point.y*.72+incoming[index].y*.28}));
+  }
+  const corners=trackedPoints.map(point=>({x:point.x*width,y:point.y*height}));
+  updateOutline({corners,detected:true},width,height);
+}
+function track(time){
+  if(!stream)return;
+  if(video.readyState>=2&&time-lastTracking>110){
+    lastTracking=time;
+    const [width,height]=dimensions(video),scale=Math.min(1,320/Math.max(width,height));
+    if(width&&height){
+      tracking.width=Math.round(width*scale);tracking.height=Math.round(height*scale);
+      trackingContext.drawImage(video,0,0,tracking.width,tracking.height);
+      const box=locate(tracking,trackingContext);
+      if(box.detected){trackedBox=box.corners.map(point=>({x:point.x/tracking.width,y:point.y/tracking.height}));trackedAt=performance.now()}
+      else if(performance.now()-trackedAt>350)trackedBox=null;
+      smoothOutline(box,tracking.width,tracking.height,time);
+    }
+  }
+  trackingHandle=requestAnimationFrame(track);
+}
+function region(box,left,top,width,height,outputWidth,outputHeight){
+  crop.width=outputWidth;crop.height=outputHeight;
+  cropContext.drawImage(frame,box.x+box.width*left,box.y+box.height*top,box.width*width,box.height*height,0,0,outputWidth,outputHeight);
+  return crop;
+}
+function descriptor(source,box){
+  const small=document.createElement('canvas');small.width=24;small.height=16;
+  const drawing=small.getContext('2d',{willReadFrequently:true});
+  const [width,height]=dimensions(source);const area=box||{x:0,y:0,width,height};
+  drawing.drawImage(source,area.x+area.width*.08,area.y+area.height*.25,area.width*.84,area.height*.36,0,0,24,16);
+  const pixels=drawing.getImageData(0,0,24,16).data;
+  const values=[];for(let offset=0;offset<pixels.length;offset+=4){
+    values.push(pixels[offset],pixels[offset+1],pixels[offset+2]);
+  }
+  return values;
+}
+function imageDistance(left,right){let total=0;for(let index=0;index<left.length;index++)total+=Math.abs(left[index]-right[index]);return total/left.length}
+function visualSignature(source,box){
+  const sample=document.createElement('canvas');sample.width=24;sample.height=36;
+  const drawing=sample.getContext('2d',{willReadFrequently:true});
+  if(box.corners){
+    const [topLeft,topRight,bottomRight,bottomLeft]=box.corners;
+    const sourcePixels=context.getImageData(0,0,frame.width,frame.height).data;
+    const image=drawing.createImageData(24,36);
+    for(let row=0;row<36;row++)for(let column=0;column<24;column++){
+      const across=(column+.5)/24,down=(row+.5)/36;
+      const x=Math.round((1-down)*(topLeft.x*(1-across)+topRight.x*across)+down*(bottomLeft.x*(1-across)+bottomRight.x*across));
+      const y=Math.round((1-down)*(topLeft.y*(1-across)+topRight.y*across)+down*(bottomLeft.y*(1-across)+bottomRight.y*across));
+      const offset=(Math.max(0,Math.min(frame.height-1,y))*frame.width+Math.max(0,Math.min(frame.width-1,x)))*4;
+      const target=(row*24+column)*4;
+      for(let channel=0;channel<4;channel++)image.data[target+channel]=sourcePixels[offset+channel];
+    }
+    drawing.putImageData(image,0,0);
+  }else drawing.drawImage(source,box.x,box.y,box.width,box.height,0,0,24,36);
+  const pixels=drawing.getImageData(0,0,24,36).data,values=[];
+  for(let row=0;row<12;row++)for(let column=0;column<8;column++){
+    for(let channel=0;channel<3;channel++){
+      let sum=0;
+      for(let subY=0;subY<3;subY++)for(let subX=0;subX<3;subX++)sum+=pixels[((row*3+subY)*24+column*3+subX)*4+channel];
+      values.push(Math.min(15,Math.round(sum/9/17)));
+    }
+  }
+  return values;
+}
+function unpackSignature(encoded){
+  const bytes=atob(encoded),values=new Uint8Array(bytes.length*2);
+  let sum=0;
+  for(let index=0;index<bytes.length;index++){const byte=bytes.charCodeAt(index);values[index*2]=byte>>4;values[index*2+1]=byte&15;sum+=(byte>>4)+(byte&15)}
+  return {values,mean:sum/values.length};
+}
+function visualDistance(left,right,shift,limit){
+  let error=0;
+  const bound=limit*left.length;
+  for(let index=0;index<left.length;index++){
+    error+=Math.abs(left[index]-right[index]-shift);
+    if(error>bound)return Infinity;
+  }
+  return error/left.length;
+}
+function fineFeature(source,box=null){
+  const sample=document.createElement('canvas');sample.width=48;sample.height=68;
+  const drawing=sample.getContext('2d',{willReadFrequently:true});
+  if(box?.corners){
+    const [topLeft,topRight,bottomRight,bottomLeft]=box.corners;
+    const pixels=context.getImageData(0,0,frame.width,frame.height).data;
+    const image=drawing.createImageData(48,68);
+    for(let row=0;row<68;row++)for(let column=0;column<48;column++){
+      const across=(column+.5)/48,down=(row+.5)/68;
+      const x=(1-down)*(topLeft.x*(1-across)+topRight.x*across)+down*(bottomLeft.x*(1-across)+bottomRight.x*across);
+      const y=(1-down)*(topLeft.y*(1-across)+topRight.y*across)+down*(bottomLeft.y*(1-across)+bottomRight.y*across);
+      const left=Math.max(0,Math.min(frame.width-1,Math.floor(x))),top=Math.max(0,Math.min(frame.height-1,Math.floor(y)));
+      const offset=(top*frame.width+left)*4,target=(row*48+column)*4;
+      for(let channel=0;channel<4;channel++)image.data[target+channel]=pixels[offset+channel];
+    }
+    drawing.putImageData(image,0,0);
+  }else drawing.drawImage(source,0,0,48,68);
+  const pixels=drawing.getImageData(0,0,48,68).data,gray=new Float32Array(48*68);
+  let mean=0,variance=0;
+  for(let index=0;index<gray.length;index++){
+    const offset=index*4;gray[index]=pixels[offset]*.299+pixels[offset+1]*.587+pixels[offset+2]*.114;mean+=gray[index];
+  }
+  mean/=gray.length;
+  for(const value of gray)variance+=(value-mean)**2;
+  const deviation=Math.sqrt(variance/gray.length)+8;
+  return {gray:Float32Array.from(gray,value=>(value-mean)/deviation),pixels};
+}
+function fineDistance(left,right){
+  let light=0,gradient=0,color=0,count=0;
+  for(let row=2;row<66;row++)for(let column=2;column<46;column++){
+    const index=row*48+column,offset=index*4;
+    light+=Math.abs(left.gray[index]-right.gray[index]);
+    gradient+=Math.abs((left.gray[index+1]-left.gray[index-1])-(right.gray[index+1]-right.gray[index-1]));
+    gradient+=Math.abs((left.gray[index+48]-left.gray[index-48])-(right.gray[index+48]-right.gray[index-48]));
+    for(let channel=0;channel<2;channel++){
+      const a=left.pixels[offset+channel]-left.pixels[offset+2],b=right.pixels[offset+channel]-right.pixels[offset+2];
+      color+=Math.abs(a-b)/128;
+    }
+    count++;
+  }
+  return (light*.5+gradient*.18+color*.12)/count;
+}
+const fineReady=new Map(),evidence=new Map();
+function artworkUrl(card,quality='low'){
+  const image=card?.image||'';
+  return /\.(png|webp|jpe?g)(\?|$)/i.test(image)?image:image.replace(/\/$/,'')+'/'+quality+'.webp';
+}
+function fineReference(card){
+  if(!features.has(card.id))features.set(card.id,new Promise(resolve=>{
+    if(!card.image){resolve(null);return}
+    const image=new Image();image.crossOrigin='anonymous';
+    const timeout=setTimeout(()=>resolve(null),5000);
+    image.onload=()=>{clearTimeout(timeout);try{const result=fineFeature(image);fineReady.set(card.id,result);resolve(result)}catch{resolve(null)}};
+    image.onerror=()=>{clearTimeout(timeout);resolve(null)};
+    image.src=artworkUrl(card);
+  }).then(result=>{if(!result)features.delete(card.id);return result}));
+  return features.get(card.id);
+}
+function visualIndex(){
+  if(!visualPromise)visualPromise=(async()=>{
+    let records=window.CARDTRELLIS_EMBEDDED_INDEX;
+    if(!records){
+      const manifest=await getJson(indexBase+'manifest.json');
+      const parts=await Promise.all(manifest.parts.map(part=>getJson(indexBase+part)));
+      const extra=await getJson(dataBase+'fallback-signatures.json');
+      records=parts.flat().concat(extra);
+    }
+    return records.map(([id,hash])=>({id,...unpackSignature(hash)}));
+  })().catch(error=>{visualPromise=null;throw error});
+  return visualPromise;
+}
+function topMatches(input,index){
+  const mean=input.reduce((sum,value)=>sum+value,0)/input.length,top=[];
+  for(const record of index){
+    const shift=Math.max(-2,Math.min(2,mean-record.mean));
+    const distance=visualDistance(input,record.values,shift,top.length<6?Infinity:top[5].distance);
+    if(!Number.isFinite(distance))continue;
+    let position=top.findIndex(item=>distance<item.distance);
+    if(position<0)position=top.length;
+    top.splice(position,0,{id:record.id,distance});
+    if(top.length>6)top.pop();
+  }
+  return top;
+}
+function requestEvidence(box,key,token){
+  const existing=evidence.get(key);
+  if(existing&&Date.now()-existing.time<4000)return existing;
+  const entry={time:Date.now(),result:null};evidence.set(key,entry);
+  function snapshot(left,top,width,height,w,h){
+    const part=region(box,left,top,width,height,w,h),copy=document.createElement('canvas');
+    copy.width=w;copy.height=h;copy.getContext('2d').drawImage(part,0,0);return copy;
+  }
+  const name=snapshot(.15,.015,.70,.12,520,100),number=snapshot(.04,.90,.44,.085,420,90);
+  (async()=>{
+    const worker=await getWorker();
+    const nameResult=await worker.recognize(name),numberResult=await worker.recognize(number);
+    if(token===generation)entry.result={name:normalize(nameResult.data.text),number:(numberResult.data.text||'').match(/\b\d{1,3}\b/g)||[]};
+  })().catch(()=>{});
+  return entry;
+}
+async function recognizeVisual(source,box,token){
+  if(!box.detected){
+    if(++missingBatchFrames>=2)lastBatchId='';
+    diagnostic('Card outline not found.');guide('Looking for the card','Keep all four edges visible.');stableFrames=0;return true
+  }
+  missingBatchFrames=0;
+  const [index,cards]=await Promise.all([visualIndex(),catalogue()]);
+  if(token!==generation)return true;
+  const input=visualSignature(frame,box);
+  let ranked=topMatches(input,index);
+  let matches=ranked.map(record=>lookup.get(record.id)).filter(Boolean);
+  if(!matches.length||ranked[0].distance>3.1){
+    diagnostic('Outline found. No close artwork match. Best distance '+ranked[0].distance.toFixed(2)+'.');
+    stableFrames=0;lastId='';guide('Card outline found','Move closer and reduce reflections while we identify it.');return true;
+  }
+  let confident=ranked[0].distance<1.6&&ranked[1].distance-ranked[0].distance>.18;
+  const strongVisualMatch=ranked[0].distance<1.15&&ranked[1].distance-ranked[0].distance>.30;
+  detail(matches[0]).catch(()=>{});
+  if(!confident&&ranked[0].distance<2.4){
+    const inputFine=fineFeature(frame,box);
+    const refined=ranked.filter(record=>lookup.has(record.id)).map(record=>{
+      const card=lookup.get(record.id),reference=fineReady.get(record.id);
+      if(!reference)fineReference(card);
+      return {...record,fine:reference?fineDistance(inputFine,reference):Infinity};
+    });
+    refined.sort((left,right)=>left.fine-right.fine);
+    if(refined.length>1&&Number.isFinite(refined[0].fine)&&refined.every(item=>Number.isFinite(item.fine))){
+      ranked=refined;matches=ranked.map(record=>lookup.get(record.id));
+      confident=ranked[0].fine<.9&&ranked[1].fine-ranked[0].fine>.035;
+    }
+  }
+  diagnostic('Best candidate '+matches[0]?.id+' · artwork distance '+ranked[0].distance.toFixed(2)
+    +' · '+(confident?'confidence check passed':'needs more evidence')+'.');
+  const best=matches[0];
+  if(lastBatchId===best.id){guide('Card saved','Move this card away and show the next one.');return true}
+  function remember(id){
+    stableFrames=lastId===id&&Date.now()-lastSeen<1500?stableFrames+1:1;
+    lastId=id;lastSeen=Date.now();
+  }
+  if(confident)remember(best.id);
+  if(!confident){
+    try{
+      const result=requestEvidence(box,ranked.map(item=>item.id).sort().join(','),token).result;
+      if(!result){stableFrames=0;lastId='';guide('Checking card details','Hold steady while we check the artwork and collector number.');return true}
+      const {name,number}=result;
+      const refined=matches.map((card,index)=>({card,rank:ranked[index].distance
+        -(name&&name.includes(normalize(card.name))?.35:0)
+        -(number.some(value=>Number(value)===Number(card.localId))?.45:0)})).sort((left,right)=>left.rank-right.rank);
+      if(refined[0].rank<1.6&&refined[1].rank-refined[0].rank>.25&&number.some(value=>Number(value)===Number(refined[0].card.localId))){
+        const verified=refined[0].card;
+        remember(verified.id);
+        if(stableFrames>=2){await register(verified,token);return true}
+      }else{stableFrames=0;lastId=''}
+    }catch{}
+    if(token===generation)guide('Card detected','Hold steady. Similar printings need a clearer collector number.');
+    return true;
+  }
+  const batch=Boolean(element('batchScan')?.checked&&stream);
+  if((strongVisualMatch&&!batch)||stableFrames>=2||source!==video){await register(best,token);return true}
+  guide('Match found','Hold steady for one more scan to save automatically.');
+  return true;
+}
+async function register(card,token){
+  const pending=detail(card);
+  const resolved=detailReady.get(card.id)||card;
+  if(token!==generation)return;
+  if(!resolved?.image||!window.CardTrellisAddCard){guide('Could not save','Card details are unavailable. Try again.');return}
+  const batch=Boolean(element('batchScan')?.checked&&stream);
+  if(batch){lastBatchId=card.id;stableFrames=0;lastId=''}else stop(false);
+  try{
+    window.CardTrellisAddCard(resolved);
+    if(!detailReady.has(card.id))pending.then(updated=>{
+      window.CardTrellisUpdateCard?.(updated);
+      if(!batch&&updated.pricing?.cardmarket){
+        const market=updated.pricing.cardmarket,value=market.trend??market.avg??market.low;
+        if(typeof value==='number')guide('Saved to your collection',updated.name+' · '+(updated.set?.name||'Set unknown')+' #'+updated.localId+' · €'+value.toFixed(2)+' Cardmarket reference. Start camera to scan another.');
+      }
+    }).catch(()=>{});
+    const market=resolved.pricing?.cardmarket,value=market?.trend??market?.avg;
+    guide('Saved to your collection',resolved.name+' · '+(resolved.set?.name||'Set unknown')+' #'+resolved.localId+' · '+(typeof value==='number'?'€'+value.toFixed(2)+' Cardmarket reference':'EUR price unavailable')+(batch?'. Show the next card.':'. Start camera to scan another.'));
+  }catch(error){guide('Could not save',error.message||'Check browser storage and try again.')}
+}
+function reference(card){
+  if(!features.has(card.id))features.set(card.id,new Promise((resolve,reject)=>{
+    if(!card.image){reject(Error('No artwork'));return}
+    const image=new Image();image.crossOrigin='anonymous';
+    image.onload=()=>{try{resolve(descriptor(image))}catch(error){reject(error)}};
+    image.onerror=()=>reject(Error('Artwork unavailable'));image.src=card.image.replace(/\/$/,'')+'/low.webp';
+  }).catch(()=>null));
+  return features.get(card.id);
+}
+async function detail(card){
+  if(!details.has(card.id))details.set(card.id,getJson(api+'/cards/'+encodeURIComponent(card.id)).then(result=>{
+    const updated={...card,...result,image:result.image||card.image,set:result.set||card.set};
+    detailReady.set(card.id,updated);return updated;
+  }).catch(()=>{details.delete(card.id);return card}));
+  return details.get(card.id);
+}
+function show(cards,stable){
+  const container=element('scannerMatches');container.replaceChildren();
+  for(const [index,card] of cards.entries()){
+    const row=document.createElement('div');row.className='result-card';
+    const image=document.createElement('img');image.className='card-art';image.alt=card.name+' card artwork';
+    if(card.image)image.src=artworkUrl(card);
+    const info=document.createElement('div');info.className='result-meta';
+    const title=document.createElement('strong');title.textContent=card.name;
+    const description=document.createElement('p');description.textContent=(card.set?.name||card.set?.id||'Set unknown')+' · #'+card.localId;
+    const price=document.createElement('small');const market=card.pricing?.cardmarket;
+    const value=market?.trend??market?.avg;
+    price.textContent=typeof value==='number'?'Cardmarket reference €'+value.toFixed(2):'Price unavailable';
+    info.append(title,description,price);
+    const button=document.createElement('button');button.className='add-button';button.textContent='Review & add';
+    button.onclick=()=>window.CardTrellisAddCard?.(card);
+    row.append(image,info,button);container.append(row);
+    if(index===0&&stable)row.classList.add('result-card-detected');
+  }
+}
+async function recognize(source,token){
+  const box=draw(source);
+  try{await recognizeVisual(source,box,token)}catch(error){
+    if(token===generation)guide('Recognition unavailable',error.message||'Check your connection and try again.');
+  }
+}
+function stop(showMessage=true){
+  generation++;clearTimeout(timer);if(stream)stream.getTracks().forEach(track=>track.stop());stream=null;
+  if(trackingHandle!==null)cancelAnimationFrame(trackingHandle);trackingHandle=null;updateOutline(null);stableFrames=0;
+  trackedPoints=null;pendingPoints=null;pendingCount=0;lastDetection=0;lastTracking=0;trackedBox=null;trackedAt=0;
+  lastBatchId='';missingBatchFrames=0;
+  const fixed=stage.querySelector('.scan-frame');if(fixed)fixed.style.display='';
+  video.srcObject=null;stage.classList.remove('camera-on');element('startCamera').disabled=false;element('stopCamera').disabled=true;
+  progress(false);lastId='';if(showMessage)guide('Camera stopped','Start the camera when ready.');
+}
+async function tick(token){
+  if(!stream||token!==generation)return;
+  const started=Date.now();
+  try{if(video.readyState>=2)await recognize(video,token)}catch(error){
+    if(token===generation)guide('Recognition unavailable',error.message+'. Check your connection and try again.');
+  }
+  const output=element('scanDiagnostics');
+  if(output&&!output.textContent.includes('Last scan:'))output.textContent+=' Last scan: '+(Date.now()-started)+' ms.';
+  if(stream&&token===generation)timer=setTimeout(()=>tick(token),120);
+}
+element('startCamera').onclick=async()=>{
+  stop(false);const token=generation;
+  try{
+    if(!navigator.mediaDevices?.getUserMedia)throw Error('Camera access requires a secure page and camera permission');
+    const acquired=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
+    if(token!==generation){acquired.getTracks().forEach(track=>track.stop());return}
+    stream=acquired;video.srcObject=stream;await video.play();stage.classList.add('camera-on');
+    const fixed=stage.querySelector('.scan-frame');if(fixed)fixed.style.display='none';
+    trackingHandle=requestAnimationFrame(track);
+    element('startCamera').disabled=true;element('stopCamera').disabled=false;
+    guide('Preparing recognition','Loading the card catalogue. Text recognition loads only when needed.');progress(true,'Loading recognition');
+    await Promise.all([visualIndex(),catalogue()]);if(token!==generation)return;
+    progress(false);guide('Looking for a card','Place one upright card inside the frame.');tick(token);
+  }catch(error){if(token===generation){stop(false);guide('Could not start scanning',error.message||'Check camera permission.')}}
+};
+element('stopCamera').onclick=()=>stop();
+window.CardTrellisRecognizeImage=async file=>{
+  stop(false);const token=generation;progress(true,'Reading card photo');
+  const url=URL.createObjectURL(file);
+  try{
+    const image=await new Promise((resolve,reject)=>{const picture=new Image();picture.onload=()=>resolve(picture);picture.onerror=()=>reject(Error('Photo could not be opened'));picture.src=url});
+    await recognize(image,token);
+  }catch(error){guide('Recognition unavailable',error.message);throw error}
+  finally{URL.revokeObjectURL(url);progress(false)}
+};
+window.CardTrellisCatalogue=catalogue;
+window.CardTrellisResolveCard=detail;
+// Prepare the local index while the user is on the home screen.
+setTimeout(()=>{Promise.all([catalogue(),visualIndex()]).catch(()=>{})},50);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&stream)stop()});
+window.addEventListener('pagehide',()=>stop(false));
+})();
+</script>
+</body>
+</html>
