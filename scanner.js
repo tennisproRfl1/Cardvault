@@ -7,7 +7,7 @@ const STABLE_REQUIRED=2;
 const OCR_MAX_WIDTH=1400;
 const $=selector=>document.querySelector(selector);
 let stream=null,worker=null,busy=false,timer=null,lastText='',lastRun=0,lastLookupKey='',lastLookupAt=0,candidateHistory=[],visionBusy=false,lastVisionAt=0,scanGeneration=0,activeController=null,visualModelPromise=null,nameIndexPromise=null,lastVisualFrame='';
-const searchCache=new Map(),detailCache=new Map(),visualCache=new Map(),nameCanvas=document.createElement('canvas'),nameCtx=nameCanvas.getContext('2d',{willReadFrequently:true});
+const searchCache=new Map(),detailCache=new Map(),visualCache=new Map(),nameCanvas=document.createElement('canvas'),nameCtx=nameCanvas.getContext('2d',{willReadFrequently:true}),focusCanvas=document.createElement('canvas'),focusCtx=focusCanvas.getContext('2d',{willReadFrequently:true}),focusNameCanvas=document.createElement('canvas'),focusNameCtx=focusNameCanvas.getContext('2d',{willReadFrequently:true});
 const start=$('#startCamera'),stop=$('#stopCamera'),video=$('#scannerVideo'),canvas=$('#scannerCanvas'),ctx=canvas?.getContext('2d',{willReadFrequently:true});
 
 function guide(title,body,kind='normal'){
@@ -151,7 +151,39 @@ function drawVariantsFromSource(source){
   }
   nameCtx.putImageData(nameImage,0,0);
   const nameEnhanced=nameCanvas.toDataURL('image/jpeg',.98);
-  return {normal,enhanced,binary:canvas.toDataURL('image/png'),nameNormal,nameEnhanced};
+  const focusX=Math.round(width*.22),focusY=Math.round(height*.04);
+  const focusWidth=Math.round(width*.56),focusHeight=Math.round(height*.92);
+  const focusScale=Math.min(1.7,OCR_MAX_WIDTH/focusWidth);
+  focusCanvas.width=Math.max(1,Math.round(focusWidth*focusScale));
+  focusCanvas.height=Math.max(1,Math.round(focusHeight*focusScale));
+  focusCtx.filter='none';
+  focusCtx.drawImage(source,focusX,focusY,focusWidth,focusHeight,0,0,focusCanvas.width,focusCanvas.height);
+  const focusNormal=focusCanvas.toDataURL('image/jpeg',.96);
+  const focusImage=focusCtx.getImageData(0,0,focusCanvas.width,focusCanvas.height);
+  const focusData=focusImage.data;
+  for(let index=0;index<focusData.length;index+=4){
+    const gray=.299*focusData[index]+.587*focusData[index+1]+.114*focusData[index+2];
+    const contrast=Math.max(0,Math.min(255,(gray-118)*1.8+128));
+    focusData[index]=focusData[index+1]=focusData[index+2]=contrast;
+  }
+  focusCtx.putImageData(focusImage,0,0);
+  const focusEnhanced=focusCanvas.toDataURL('image/jpeg',.98);
+  const focusNameHeight=Math.round(focusHeight*.30);
+  focusNameCanvas.width=Math.max(1,Math.round(focusWidth*focusScale));
+  focusNameCanvas.height=Math.max(1,Math.round(focusNameHeight*focusScale));
+  focusNameCtx.filter='none';
+  focusNameCtx.drawImage(source,focusX,focusY,focusWidth,focusNameHeight,0,0,focusNameCanvas.width,focusNameCanvas.height);
+  const focusNameNormal=focusNameCanvas.toDataURL('image/jpeg',.98);
+  const focusNameImage=focusNameCtx.getImageData(0,0,focusNameCanvas.width,focusNameCanvas.height);
+  const focusNameData=focusNameImage.data;
+  for(let index=0;index<focusNameData.length;index+=4){
+    const gray=.299*focusNameData[index]+.587*focusNameData[index+1]+.114*focusNameData[index+2];
+    const contrast=Math.max(0,Math.min(255,(gray-118)*1.9+128));
+    focusNameData[index]=focusNameData[index+1]=focusNameData[index+2]=contrast;
+  }
+  focusNameCtx.putImageData(focusNameImage,0,0);
+  const focusNameEnhanced=focusNameCanvas.toDataURL('image/jpeg',.98);
+  return {normal,enhanced,binary:canvas.toDataURL('image/png'),nameNormal,nameEnhanced,focusNormal,focusEnhanced,focusNameNormal,focusNameEnhanced};
 }
 function drawVariants(){return drawVariantsFromSource(video)}
 async function identifyWithVision(dataUrl,signal){
@@ -204,12 +236,13 @@ async function recognizeVariants(variants,generation,controller,source,forceStab
   }
   if(!current(generation))return;
   guide(source==='Photo OCR'?'Reading the card photo':'Reading the card','Trying the focused card region and enhanced text versions.','good');
-  const results=[await worker.recognize(variants.nameNormal||variants.normal)];
-  if((results[0].data.confidence||0)<68)results.push(await worker.recognize(variants.nameEnhanced||variants.enhanced));
-  if((results[0].data.confidence||0)<58)results.push(await worker.recognize(variants.normal));
+  const results=[await worker.recognize(variants.focusNameNormal||variants.nameNormal||variants.normal)];
+  if((results[0].data.confidence||0)<72)results.push(await worker.recognize(variants.focusNameEnhanced||variants.nameEnhanced||variants.enhanced));
+  if((results[0].data.confidence||0)<64)results.push(await worker.recognize(variants.nameNormal||variants.normal));
+  if((results[0].data.confidence||0)<56)results.push(await worker.recognize(variants.focusNormal||variants.normal));
   if((results[0].data.confidence||0)<45)results.push(await worker.recognize(variants.binary));
   if(!current(generation))return;
-  const best=results[0];
+  const best=results.reduce((highest,result)=>(result.data.confidence||0)>(highest.data.confidence||0)?result:highest,results[0]);
   const combined=[...new Set(results.map(result=>result.data.text||'').join('\n').split(/\n/).map(line=>line.trim()).filter(Boolean))].join('\n');
   const confidence=best.data.confidence||0;
   if(!combined.trim()){guide('Still trying to read the card','Tilt it slightly if a reflection crosses the text.','warn');return}
