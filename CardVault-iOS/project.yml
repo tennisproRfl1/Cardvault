@@ -1,0 +1,24 @@
+name: CardTrellis
+options:
+  bundleIdPrefix: com.cardtrellis
+  deploymentTarget:
+    iOS: "17.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    TARGETED_DEVICE_FAMILY: "1"
+    GENERATE_INFOPLIST_FILE: YES
+    INFOPLIST_KEY_NSCameraUsageDescription: "CardTrellis uses the camera to recognise trading cards on this iPhone. Camera frames are processed locally and are not uploaded."
+    INFOPLIST_KEY_CFBundleDisplayName: CardTrellis
+    INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+targets:
+  CardTrellis:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cardtrellis.ios
+        PRODUCT_NAME: CardTrellis
+        SWIFT_EMIT_LOC_STRINGS: YES
