@@ -2,7 +2,7 @@
 const API='https://api.tcgdex.net/v2/en';
 const VISION_PROXY=window.CARDTRELLIS_VISION_PROXY||'';
 const $=selector=>document.querySelector(selector);
-let stream=null,worker=null,busy=false,timer=null,lastText='',lastRun=0,candidateHistory=[];
+let stream=null,worker=null,busy=false,timer=null,lastText='',lastRun=0,candidateHistory=[],visionBusy=false,lastVisionAt=0;
 const start=$('#startCamera'),stop=$('#stopCamera'),video=$('#scannerVideo'),canvas=$('#scannerCanvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
 
 function guide(title,body,kind='normal'){
@@ -132,7 +132,9 @@ async function identifyWithVision(dataUrl){
 async function inspectFrame(){
   const variants=drawVariants();
   if(!variants)return;
-  if(VISION_PROXY){
+  if(VISION_PROXY&&!visionBusy&&Date.now()-lastVisionAt>1400){
+    visionBusy=true;
+    lastVisionAt=Date.now();
     try{
       const vision=await identifyWithVision(variants.normal);
       if(vision){
@@ -141,6 +143,7 @@ async function inspectFrame(){
         return;
       }
     }catch{guide('Vision provider unavailable','Using the local browser fallback while the provider reconnects.','warn')}
+    finally{visionBusy=false}
   }
   guide('Reading the card','Trying the focused card region and enhanced text versions.','good');
   const results=[await worker.recognize(variants.normal)];
