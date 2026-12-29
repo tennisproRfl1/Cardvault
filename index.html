@@ -173,7 +173,7 @@
         </div>
         <div class="notice-card">
           <strong>Privacy and accuracy</strong>
-          <p>Camera frames are not uploaded or saved. Photo capture is local by default; visual recognition needs a configured model provider. Until then, this draft uses browser OCR and reviewable card matches.</p>
+          <p>Camera frames stay local in this draft. The scanner continuously crops the card region, improves contrast, reads text, and waits for a stable repeated match before showing an automatic detection. A secure Scrydex Vision proxy can replace the OCR fallback without exposing API credentials.</p>
         </div>
         <button class="secondary-button full-button" type="button" data-tab="addView">Search manually instead</button>
       </section>
@@ -232,6 +232,8 @@
     <div class="modal-card" data-modal-content></div>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="sync-config.example.js"></script>
+  <script src="sync.js"></script>
   <script src="app.js"></script>
   <script src="scanner.js"></script>
 </body>

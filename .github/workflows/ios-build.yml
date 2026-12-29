@@ -13,6 +13,9 @@ on:
       - "manifest.json"
       - "icon.svg"
       - "sw.js"
+      - "sync.js"
+      - "sync-config.example.js"
+      - "supabase-schema.sql"
       - "CardVault-iOS/**"
       - ".github/workflows/ios-build.yml"
   pull_request:
@@ -24,6 +27,9 @@ on:
       - "manifest.json"
       - "icon.svg"
       - "sw.js"
+      - "sync.js"
+      - "sync-config.example.js"
+      - "supabase-schema.sql"
       - "CardVault-iOS/**"
       - ".github/workflows/ios-build.yml"
   workflow_dispatch:
@@ -46,6 +52,7 @@ jobs:
         run: |
           node --check app.js
           node --check scanner.js
+          node --check sync.js
       - name: Check required prototype files
         run: |
           test -f index.html
@@ -61,6 +68,9 @@ jobs:
           grep -q "captureInput" index.html
           grep -q "refreshDataBtn" index.html
           grep -q "RATES_API" app.js
+          grep -q "Supabase" sync.js
+          grep -q "CARDTRELLIS_VISION_PROXY" sync-config.example.js
+          test -f supabase-schema.sql
       - name: Check icon markup
         run: python -c "from xml.etree import ElementTree; ElementTree.parse('icon.svg')"
 

@@ -307,13 +307,24 @@ function setupPhotoCapture(){
     const url=URL.createObjectURL(file);
     image.src=url;
     preview.classList.remove('hidden');
-    status.textContent='Photo captured locally. A visual model endpoint is required to identify it automatically; use Start camera or Search to match it for now.';
+    if(window.CARDTRELLIS_VISION_PROXY){
+      status.textContent='Photo ready for the secure vision provider. Start the camera for continuous recognition, or review the next detected result.';
+    }else{
+      status.textContent='Photo captured locally. Start the camera for continuous OCR matching; the production vision provider is not configured in this preview.';
+    }
     showToast('Card photo captured locally');
   };
 }
 function configureSyncFoundation(){
-  const status=$('#syncStatus');
-  if(status)status.textContent='No account-sync provider is connected. Collection data is not uploaded. Choose a provider and add its configuration before enabling sync.';
+  const status=$('#syncStatus'),email=$('#syncEmail'),button=$('#syncAccountBtn');
+  if(status)status.textContent=window.CardTrellisSync?.status?.()||'Account sync is not configured.';
+  if(!button)return;
+  button.onclick=async()=>{
+    try{
+      const message=await window.CardTrellisSync?.connect(email?.value.trim(),()=>collection);
+      if(message){status.textContent=message;showToast('Sign-in link requested')}
+    }catch(error){status.textContent=error.message||'Account sync is not ready yet.';showToast('Sync setup needs attention')}
+  };
 }
 function populateCurrencies(){
   const select=$('#currencySelect');
@@ -341,6 +352,12 @@ $('#clearBtn').onclick=()=>{if(confirm('Clear every CardTrellis card saved in th
 $('#cardDetailModal').onclick=event=>{if(event.target.id==='cardDetailModal')closeCardDetails()};
 window.CardTrellisAddCard=addCard;
 window.CardTrellisCardImage=cardImageUrl;
+window.CardTrellisCollection=()=>collection;
+window.CardTrellisSync?.setCollectionProvider(()=>collection);
 populateCurrencies();
+setupPhotoCapture();
+configureSyncFoundation();
 renderAll();
+refreshLiveRates();
+loadSetCatalog();
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});

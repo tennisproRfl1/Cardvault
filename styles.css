@@ -137,3 +137,7 @@ h2{font-size:19px;letter-spacing:-.4px;margin-bottom:0}
 .data-fresh{color:#5267d8!important}
 .data-fallback{color:#a477b6!important}
 .sync-provider{display:flex;align-items:center;justify-content:space-between;gap:12px}
+
+.result-card-detected{border-color:#5267d8;box-shadow:0 12px 30px rgba(82,103,216,.16)}
+.recognition-source{display:block;color:#5267d8;margin-top:6px}
+.sync-email-row input{width:145px;border:1px solid #dfe5f2;border-radius:12px;padding:10px 11px;background:#fff;color:#1c2333}

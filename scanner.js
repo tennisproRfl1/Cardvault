@@ -1,8 +1,10 @@
-(()=>{
+(()=> {
 const API='https://api.tcgdex.net/v2/en';
+const VISION_PROXY=window.CARDTRELLIS_VISION_PROXY||'';
 const $=selector=>document.querySelector(selector);
-let stream=null,worker=null,busy=false,timer=null,lastText='',lastRun=0;
+let stream=null,worker=null,busy=false,timer=null,lastText='',lastRun=0,candidateHistory=[];
 const start=$('#startCamera'),stop=$('#stopCamera'),video=$('#scannerVideo'),canvas=$('#scannerCanvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
+
 function guide(title,body,kind='normal'){
   $('#guidanceTitle').textContent=title;
   $('#guidanceText').textContent=body;
@@ -13,6 +15,13 @@ function progress(show,text='',width=0){
   $('#scanProgress').classList.toggle('hidden',!show);
   $('#scanProgressText').textContent=text;
   $('#scanProgressBar').style.width=width+'%';
+}
+function hasStableCandidate(card,rank){
+  const key=card?.id||card?.name;
+  if(!key)return false;
+  candidateHistory=[...candidateHistory.filter(item=>Date.now()-item.at<9000),{key,card,rank,at:Date.now()}].slice(-5);
+  const recent=candidateHistory.filter(item=>item.key===key);
+  return recent.length>=2&&rank>=8;
 }
 async function loadWorker(){
   if(worker)return worker;
@@ -37,11 +46,11 @@ async function startCamera(){
     $('#cameraStage').classList.add('camera-on');
     start.disabled=true;
     stop.disabled=false;
-    guide('Camera is running','Keep one full card inside the frame. The scanner will keep trying.');
+    guide('Camera is running','Place one card inside the frame. Recognition runs automatically—there is no shutter.','good');
     progress(true,'Preparing text recognition',5);
     await loadWorker();
     progress(false);
-    guide('Looking for card text','The scanner can work with imperfect lighting.');
+    guide('Looking for card text','Keep the card steady and fill most of the frame.');
     loop();
   }catch(error){
     progress(false);
@@ -57,6 +66,7 @@ function stopCamera(){
   start.disabled=false;
   stop.disabled=true;
   progress(false);
+  candidateHistory=[];
   guide('Camera stopped','Start the camera when ready.');
 }
 function loop(){
@@ -68,16 +78,18 @@ function loop(){
       busy=false;
     }
     loop();
-  },2600);
+  },1800);
 }
 function drawVariants(){
   const width=video.videoWidth,height=video.videoHeight;
   if(!width||!height)return null;
-  const scale=Math.min(1.35,1500/width);
-  canvas.width=Math.round(width*scale);
-  canvas.height=Math.round(height*scale);
+  const cropX=Math.round(width*.10),cropY=Math.round(height*.08);
+  const cropWidth=Math.round(width*.80),cropHeight=Math.round(height*.84);
+  const scale=Math.min(1.45,1800/cropWidth);
+  canvas.width=Math.max(1,Math.round(cropWidth*scale));
+  canvas.height=Math.max(1,Math.round(cropHeight*scale));
   ctx.filter='none';
-  ctx.drawImage(video,0,0,canvas.width,canvas.height);
+  ctx.drawImage(video,cropX,cropY,cropWidth,cropHeight,0,0,canvas.width,canvas.height);
   const normal=canvas.toDataURL('image/jpeg',.94);
   const image=ctx.getImageData(0,0,canvas.width,canvas.height);
   const data=image.data;
@@ -98,10 +110,39 @@ function drawVariants(){
   ctx.putImageData(image,0,0);
   return {normal,enhanced,binary:canvas.toDataURL('image/png')};
 }
+async function identifyWithVision(dataUrl){
+  if(!VISION_PROXY)return null;
+  const blob=await (await fetch(dataUrl)).blob();
+  const form=new FormData();
+  form.append('image',blob,'card.jpg');
+  form.append('games','pokemon');
+  const response=await fetch(VISION_PROXY,{method:'POST',body:form});
+  if(!response.ok)throw Error('Vision provider returned '+response.status);
+  const payload=await response.json();
+  const raw=payload?.data?.[0]||payload?.card||payload?.cards?.[0]||payload;
+  const name=raw?.name||raw?.translation?.en?.name;
+  if(!name)return null;
+  const number=String(raw?.number||raw?.localId||raw?.printed_number||'').split('/')[0];
+  const response2=await fetch(API+'/cards?name='+encodeURIComponent(name));
+  const candidates=response2.ok?await response2.json():[];
+  const card=(Array.isArray(candidates)?candidates:[]).find(item=>number&&String(item.localId)===number)||candidates?.[0];
+  if(!card)return null;
+  return {card,confidence:Number(raw?.confidence||raw?.score||0),source:'Scrydex Vision'};
+}
 async function inspectFrame(){
   const variants=drawVariants();
   if(!variants)return;
-  guide('Reading the card','Trying the original and enhanced text versions.','good');
+  if(VISION_PROXY){
+    try{
+      const vision=await identifyWithVision(variants.normal);
+      if(vision){
+        renderMatches([{card:vision.card,score:Math.max(vision.confidence,20)}],true,vision.source);
+        guide('Card recognised automatically','Confirm the name, set and number before adding it.','good');
+        return;
+      }
+    }catch{guide('Vision provider unavailable','Using the local browser fallback while the provider reconnects.','warn')}
+  }
+  guide('Reading the card','Trying the focused card region and enhanced text versions.','good');
   const results=[];
   for(const source of [variants.normal,variants.enhanced,variants.binary])results.push(await worker.recognize(source));
   results.sort((a,b)=>(b.data.confidence||0)-(a.data.confidence||0));
@@ -109,16 +150,16 @@ async function inspectFrame(){
   const combined=[...new Set(results.map(result=>result.data.text||'').join('\n').split(/\n/).map(line=>line.trim()).filter(Boolean))].join('\n');
   const confidence=best.data.confidence||0;
   if(!combined.trim()){guide('Still trying to read the card','Tilt it slightly if a reflection crosses the text.','warn');return}
-  if(confidence<35)guide('Text is difficult to read','Try a small tilt. CardTrellis will still search the text it recovered.','warn');
+  if(confidence<35)guide('Text is difficult to read','Try a small tilt. CardTrellis will still search the recovered text.','warn');
   else if(confidence<58)guide('Partial text found','Checking possible card matches.','normal');
   else guide('Checking card database','Text found. Looking for the closest printings.','good');
-  if(combined===lastText&&Date.now()-lastRun<6500)return;
+  if(combined===lastText&&Date.now()-lastRun<1600)return;
   lastText=combined;
   lastRun=Date.now();
   await findMatches(combined,best);
 }
 function tokens(value){
-  return String(value||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,' ').split(/\s+/).filter(token=>token.length>1&&!['pokemon','basic','stage','weakness','resistance','retreat','ability','trainer','illustrator','rule','card','evolves','from','energy'].includes(token));
+  return String(value||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,' ').split(/s+/).filter(token=>token.length>1&&!['pokemon','basic','stage','weakness','resistance','retreat','ability','trainer','illustrator','rule','card','evolves','from','energy'].includes(token));
 }
 function score(card,text){
   const input=tokens(text);
@@ -157,15 +198,21 @@ async function findMatches(text,best){
   }
   const details=await Promise.all(unique.slice(0,24).map(async brief=>{try{const response=await fetch(API+'/cards/'+encodeURIComponent(brief.id));return response.ok?await response.json():brief}catch{return brief}}));
   const ranked=details.map(card=>({card,score:score(card,text)})).sort((a,b)=>b.score-a.score).slice(0,6);
+  const stable=ranked[0]&&hasStableCandidate(ranked[0].card,ranked[0].score);
+  renderMatches(ranked,stable,'Browser OCR');
+  if(stable)guide('Card recognised automatically','The same match was found in consecutive frames. Confirm the details before adding it.','good');
+  else guide('Possible matches found','Hold the card steady for one more frame to stabilise the result.','normal');
+}
+function renderMatches(ranked,stable=false,source='Browser OCR'){
+  const cards=ranked.map(item=>item.card);
   $('#scannerMatches').innerHTML=ranked.map(({card,score:rank},index)=>{
     const price=card.pricing?.cardmarket?.trend??card.pricing?.cardmarket?.avg??null;
     const image=window.CardTrellisCardImage?.(card,'low')||'';
     const artwork=image?'<img class="card-art" src="'+safe(image)+'" data-fallback="'+safe(window.CardTrellisCardImage(card,'high'))+'" alt="'+safe(card.name)+' card artwork" loading="lazy">':'<div class="card-art artwork">No artwork available</div>';
-    return '<div class="result-card">'+artwork+'<div class="result-meta"><strong>'+safe(card.name)+'</strong><p>'+safe(card.set?.name||'Set unavailable')+' · #'+safe(card.localId||'?')+'<br>'+safe(card.rarity||'Rarity unavailable')+' · '+safe(card.illustrator||'Illustrator unavailable')+'</p><span class="price">'+(price===null?'No EUR price':'Cardmarket trend '+price.toFixed(2)+' EUR')+'</span></div><button class="add-button" type="button" data-scan-index="'+index+'" '+(image?'':'disabled')+'>'+(image?'Review & add':'No image')+'</button></div>';
+    const label=index===0&&stable?'Auto-detected · confirm before adding':source;
+    return '<div class="result-card '+(index===0&&stable?'result-card-detected':'')+'">'+artwork+'<div class="result-meta"><strong>'+safe(card.name)+'</strong><p>'+safe(card.set?.name||'Set unavailable')+' · #'+safe(card.localId||'?')+'<br>'+safe(card.rarity||'Rarity unavailable')+' · '+safe(card.illustrator||'Illustrator unavailable')+'</p><span class="price">'+(price===null?'No EUR price':'Cardmarket trend '+price.toFixed(2)+' EUR')+'</span><small class="recognition-source">'+safe(label)+'</small></div><button class="add-button" type="button" data-scan-index="'+index+'" '+(image?'':'disabled')+'>'+(image?'Review & add':'No image')+'</button></div>';
   }).join('');
-  const rankedCards=ranked.map(item=>item.card);
-  $('#scannerMatches').querySelectorAll('[data-scan-index]').forEach(button=>button.onclick=()=>window.CardTrellisAddCard?.(rankedCards[Number(button.dataset.scanIndex)]));
-  guide('Possible matches found','Check the card name, set and collector number before adding it.','good');
+  $('#scannerMatches').querySelectorAll('[data-scan-index]').forEach(button=>button.onclick=()=>window.CardTrellisAddCard?.(cards[Number(button.dataset.scanIndex)]));
   $('#scannerMatches').querySelectorAll('img[data-fallback]').forEach(image=>image.addEventListener('error',()=>{
     if(image.dataset.fallbackTried!=='yes'){image.dataset.fallbackTried='yes';image.src=image.dataset.fallback}
   }));
