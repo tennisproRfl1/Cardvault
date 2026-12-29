@@ -210,11 +210,11 @@
         <input id="importInput" type="file" accept="application/json" hidden>
         <div class="status-card">
           <strong>Account sync setup</strong>
-          <p id="syncStatus">No account-sync provider is connected. Backups remain local until you choose a provider such as Supabase or Firebase and supply its project configuration.</p>
+          <p id="syncStatus">Supabase sync is prepared but not connected. Your collection stays on this device until an account provider is configured.</p><label class="setting-row sync-email-row"><span><strong>Sync email</strong><small>Used only to send a secure sign-in link</small></span><input id="syncEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com"></label><button class="secondary-button full-button" id="syncAccountBtn" type="button">Connect secure account</button>
         </div>
         <div class="status-card">
           <strong>Prototype status</strong>
-          <p>Live reference data and set catalogue progress are connected in this draft. Visual recognition and account sync have safe integration points but still need a model/provider configuration.</p>
+          <p>Live reference data and set catalogue progress are connected in this draft. Continuous OCR recognition is active; a secure Scrydex Vision proxy can replace it without exposing API credentials in the browser.</p>
         </div>
         <button class="danger-button full-button" id="clearBtn" type="button">Clear CardTrellis collection</button>
         <p class="fine-print">Backups are only imported when you select a file. No sample cards are bundled. Market values are references, not guaranteed sale prices.</p>
