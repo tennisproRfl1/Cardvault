@@ -7,6 +7,7 @@ on:
       - 'codex/**'
     paths:
       - "index.html"
+      - "cardtrellis-completion-preview.html"
       - "styles.css"
       - "app.js"
       - "scanner.js"
@@ -21,6 +22,7 @@ on:
   pull_request:
     paths:
       - "index.html"
+      - "cardtrellis-completion-preview.html"
       - "styles.css"
       - "app.js"
       - "scanner.js"
