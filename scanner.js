@@ -6,11 +6,12 @@ const video=element('scannerVideo'),stage=element('cameraStage');
 const frame=document.createElement('canvas'),context=frame.getContext('2d',{willReadFrequently:true});
 const crop=document.createElement('canvas'),cropContext=crop.getContext('2d',{willReadFrequently:true});
 const tracking=document.createElement('canvas'),trackingContext=tracking.getContext('2d',{willReadFrequently:true});
+const detection=document.createElement('canvas'),detectionContext=detection.getContext('2d',{willReadFrequently:true});
 let stream=null,workerPromise=null,timer=null,generation=0,indexPromise=null,lastId='',lastSeen=0;
 let visualPromise=null;
 let stableFrames=0;
 const outline=document.createElementNS('http://www.w3.org/2000/svg','svg');
-const polygon=document.createElementNS('http://www.w3.org/2000/svg','polygon');
+const polygon=document.createElementNS('http://www.w3.org/2000/svg','path');
 outline.setAttribute('preserveAspectRatio','xMidYMid slice');
 outline.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;display:none';
 polygon.setAttribute('fill','rgba(82,103,216,.10)');polygon.setAttribute('stroke','#5267d8');
@@ -20,12 +21,27 @@ function updateOutline(box,width,height){
   if(!box){outline.style.display='none';return}
   outline.setAttribute('viewBox','0 0 '+width+' '+height);
   const points=box.corners||[{x:box.x,y:box.y},{x:box.x+box.width,y:box.y},{x:box.x+box.width,y:box.y+box.height},{x:box.x,y:box.y+box.height}];
-  polygon.setAttribute('points',points.map(point=>point.x+','+point.y).join(' '));
+  const rounded=points.map((point,index)=>{
+    const previous=points[(index+3)%4],next=points[(index+1)%4];
+    const toward=other=>{
+      const length=Math.hypot(other.x-point.x,other.y-point.y)||1;
+      const radius=Math.min(length*.18,Math.min(width,height)*.025);
+      return {x:point.x+(other.x-point.x)*radius/length,y:point.y+(other.y-point.y)*radius/length};
+    };
+    return {entry:toward(previous),corner:point,exit:toward(next)};
+  });
+  const coordinates=point=>point.x.toFixed(2)+' '+point.y.toFixed(2);
+  polygon.setAttribute('d','M '+coordinates(rounded[0].entry)+' '+rounded.map((part,index)=>
+    (index?'L '+coordinates(part.entry)+' ':'')+'Q '+coordinates(part.corner)+' '+coordinates(part.exit)
+  ).join(' ')+' Z');
   polygon.setAttribute('stroke',box.detected?'#5267d8':'#a0a9ba');
   outline.style.display='block';
 }
 const details=new Map(),features=new Map();
 function guide(title,message){element('guidanceTitle').textContent=title;element('guidanceText').textContent=message}
+function diagnostic(message){
+  const output=element('scanDiagnostics');if(output)output.textContent=message;
+}
 function progress(show,message=''){element('scanProgress').classList.toggle('hidden',!show);element('scanProgressText').textContent=message}
 function normalize(value){return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'')}
 function distance(left,right){
@@ -68,81 +84,125 @@ function draw(source){
 }
 function locate(surface,painter,isPhoto=false){
   const width=surface.width,height=surface.height;
-  if(isPhoto&&Math.abs(width/height-.716)<.045)return {x:0,y:0,width,height,detected:true};
-  const pixels=painter.getImageData(0,0,width,height).data;
-  const columns=new Uint32Array(width),rows=new Uint32Array(height);
-  const corners=[null,null,null,null],extremes=[Infinity,-Infinity,-Infinity,Infinity];
-  const stride=width<400?1:2;
-  for(let y=0;y<height;y+=stride)for(let x=0;x<width;x+=stride){
-    const offset=(y*width+x)*4,red=pixels[offset],green=pixels[offset+1],blue=pixels[offset+2];
-    if(red>135&&green>105&&red>blue*1.22&&green>blue*1.18&&red>green*.88){
-      columns[x]++;rows[y]++;
-      const scores=[x+y,x-y,x+y,x-y];
-      for(let index=0;index<4;index++)if(index===0||index===3?scores[index]<extremes[index]:scores[index]>extremes[index]){
-        extremes[index]=scores[index];corners[index]={x,y};
-      }
-    }
+  const scale=Math.min(1,360/Math.max(width,height));
+  const cols=Math.max(1,Math.round(width*scale)),rows=Math.max(1,Math.round(height*scale));
+  detection.width=cols;detection.height=rows;
+  detectionContext.drawImage(surface,0,0,cols,rows);
+  const pixels=detectionContext.getImageData(0,0,cols,rows).data;
+  const gray=new Float32Array(cols*rows),yellow=new Uint8Array(cols*rows);
+  for(let index=0;index<gray.length;index++){
+    const offset=index*4,red=pixels[offset],green=pixels[offset+1],blue=pixels[offset+2];
+    gray[index]=red*.299+green*.587+blue*.114;
+    yellow[index]=red>135&&green>105&&red>blue*1.22&&green>blue*1.18&&red>green*.88?1:0;
   }
-  function bounds(counts,minimum){
-    const active=[];for(let index=0;index<counts.length;index++)if(counts[index]>=minimum)active.push(index);
-    return active.length?[active[0],active[active.length-1]]:null;
+  const gradient=new Float32Array(gray.length),histogram=new Uint32Array(256);
+  for(let y=1;y<rows-1;y++)for(let x=1;x<cols-1;x++){
+    const index=y*cols+x;
+    const value=Math.min(255,Math.abs(gray[index+1]-gray[index-1])+Math.abs(gray[index+cols]-gray[index-cols]));
+    gradient[index]=value;histogram[Math.round(value)]++;
   }
-  const horizontal=bounds(columns,Math.max(2,height*.003)),vertical=bounds(rows,Math.max(2,width*.003));
-  if(horizontal&&vertical){
-    const [left,right]=horizontal,[top,bottom]=vertical,boxWidth=right-left,boxHeight=bottom-top;
-    if(boxWidth>width*.18&&boxHeight>height*.25&&boxWidth/boxHeight>.48&&boxWidth/boxHeight<.95){
-      return {x:left,y:top,width:boxWidth,height:boxHeight,corners:corners.every(Boolean)?corners:null,detected:true};
-    }
+  let threshold=0,count=0;
+  for(;threshold<255;threshold++){count+=histogram[threshold];if(count>gray.length*.82)break}
+  threshold=Math.max(20,threshold);
+  const edges=Uint8Array.from(gradient,value=>value>=threshold?1:0);
+  function cross(origin,a,b){return (a.x-origin.x)*(b.y-origin.y)-(a.y-origin.y)*(b.x-origin.x)}
+  function hull(points){
+    points.sort((a,b)=>a.x-b.x||a.y-b.y);
+    const lower=[],upper=[];
+    for(const point of points){while(lower.length>=2&&cross(lower.at(-2),lower.at(-1),point)<=0)lower.pop();lower.push(point)}
+    for(const point of points.slice().reverse()){while(upper.length>=2&&cross(upper.at(-2),upper.at(-1),point)<=0)upper.pop();upper.push(point)}
+    return lower.slice(0,-1).concat(upper.slice(0,-1));
   }
-  const edgeBox=detectEdges(pixels,width,height);
-  if(edgeBox)return edgeBox;
-  const boxHeight=Math.min(height*.88,width*.88/.716),boxWidth=boxHeight*.716;
-  return {x:(width-boxWidth)/2,y:(height-boxHeight)/2,width:boxWidth,height:boxHeight,detected:false};
-}
-function detectEdges(pixels,width,height){
-  const scale=Math.min(1,200/Math.max(width,height)),cols=Math.floor(width*scale),rows=Math.floor(height*scale);
-  const gray=new Float32Array(cols*rows);
-  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
-    const offset=(Math.floor(y/scale)*width+Math.floor(x/scale))*4;
-    gray[y*cols+x]=pixels[offset]*.299+pixels[offset+1]*.587+pixels[offset+2]*.114;
-  }
-  const at=(x,y)=>gray[Math.max(0,Math.min(rows-1,Math.round(y)))*cols+Math.max(0,Math.min(cols-1,Math.round(x)))];
-  const vertical=(x,y)=>Math.abs(at(x+2,y)-at(x-2,y));
-  const horizontal=(x,y)=>Math.abs(at(x,y+2)-at(x,y-2));
+  const area=points=>Math.abs(points.reduce((sum,point,index)=>{
+    const next=points[(index+1)%points.length];return sum+point.x*next.y-next.x*point.y;
+  },0))/2;
+  const length=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
   let best=null,bestScore=0;
-  for(let boxHeight=Math.min(rows*.94,cols*.94/.716);boxHeight>=rows*.25;boxHeight*=.85){
-    const boxWidth=boxHeight*.716;
-    for(let top=3;top+boxHeight<rows-3;top+=Math.max(4,rows/30)){
-      for(let left=3;left+boxWidth<cols-3;left+=Math.max(4,cols/30)){
-        const edges=[0,0,0,0],inside=[0,0,0,0];
-        for(let step=1;step<=12;step++){
-          const fraction=step/13,x=left+boxWidth*fraction,y=top+boxHeight*fraction;
-          edges[0]+=horizontal(x,top);edges[1]+=vertical(left+boxWidth,y);
-          edges[2]+=horizontal(x,top+boxHeight);edges[3]+=vertical(left,y);
-          inside[0]+=horizontal(x,top+boxHeight*.07);inside[1]+=vertical(left+boxWidth*.07,y);
-          inside[2]+=horizontal(x,top+boxHeight*.93);inside[3]+=vertical(left+boxWidth*.93,y);
-        }
-        const strengths=edges.map(value=>value/12);
-        const score=strengths.reduce((sum,value,index)=>sum+value-inside[index]/12*.55,0)/4;
-        if(Math.min(...strengths)>7&&score>bestScore&&score>13){
-          bestScore=score;best={x:left/scale,y:top/scale,width:boxWidth/scale,height:boxHeight/scale,detected:true};
+  for(const [mask,weight] of [[yellow,1.12],[edges,1]]){
+    const expanded=new Uint8Array(gray.length);
+    for(let y=1;y<rows-1;y++)for(let x=1;x<cols-1;x++)if(mask[y*cols+x]){
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)expanded[(y+dy)*cols+x+dx]=1;
+    }
+    const queue=new Int32Array(gray.length);
+    for(let start=0;start<expanded.length;start++){
+      if(!expanded[start])continue;
+      let head=0,tail=1;queue[0]=start;expanded[start]=0;
+      const minimum=new Int32Array(rows).fill(cols),maximum=new Int32Array(rows).fill(-1);
+      while(head<tail){
+        const index=queue[head++],x=index%cols,y=Math.floor(index/cols);
+        minimum[y]=Math.min(minimum[y],x);maximum[y]=Math.max(maximum[y],x);
+        for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+          const next=index+dy*cols+dx;
+          if(x+dx<0||x+dx>=cols||y+dy<0||y+dy>=rows||!expanded[next])continue;
+          expanded[next]=0;queue[tail++]=next;
         }
       }
+      if(tail<Math.min(cols,rows)*.65)continue;
+      const points=[];
+      for(let y=0;y<rows;y++)if(maximum[y]>=0){points.push({x:minimum[y],y},{x:maximum[y],y})}
+      const polygon=hull(points),hullArea=area(polygon);
+      if(hullArea<cols*rows*.055||hullArea>cols*rows*.94)continue;
+      while(polygon.length>4){
+        let smallest=Infinity,remove=0;
+        for(let index=0;index<polygon.length;index++){
+          const value=Math.abs(cross(polygon[(index+polygon.length-1)%polygon.length],polygon[index],polygon[(index+1)%polygon.length]));
+          if(value<smallest){smallest=value;remove=index}
+        }
+        polygon.splice(remove,1);
+      }
+      if(polygon.length!==4)continue;
+      const first=polygon.reduce((bestIndex,point,index)=>point.x+point.y<polygon[bestIndex].x+polygon[bestIndex].y?index:bestIndex,0);
+      const quad=polygon.map((_,index)=>polygon[(first+index)%4]);
+      const sides=quad.map((point,index)=>length(point,quad[(index+1)%4]));
+      const horizontal=(sides[0]+sides[2])/2,vertical=(sides[1]+sides[3])/2;
+      const ratio=horizontal/vertical,rectangularity=area(quad)/hullArea;
+      if(ratio<.48||ratio>.98||rectangularity<.78||Math.min(...sides)<12)continue;
+      const balance=Math.min(sides[0],sides[2])/Math.max(sides[0],sides[2])
+        *Math.min(sides[1],sides[3])/Math.max(sides[1],sides[3]);
+      const score=weight*rectangularity*balance*Math.exp(-Math.abs(Math.log(ratio/.716)))*Math.pow(hullArea/(cols*rows),.35);
+      if(score>bestScore&&score>.22){bestScore=score;best=quad}
     }
   }
-  return best;
+  if(!best&&isPhoto&&Math.abs(width/height-.716)<.045)best=[{x:0,y:0},{x:cols-1,y:0},{x:cols-1,y:rows-1},{x:0,y:rows-1}];
+  if(best){
+    const corners=best.map(point=>({x:point.x*width/cols,y:point.y*height/rows}));
+    const xs=corners.map(point=>point.x),ys=corners.map(point=>point.y);
+    const x=Math.min(...xs),y=Math.min(...ys);
+    return {x,y,width:Math.max(...xs)-x,height:Math.max(...ys)-y,corners,detected:true};
+  }
+  return {x:0,y:0,width,height,detected:false};
 }
-let trackingHandle=null,lastTracking=0;
+let trackingHandle=null,lastTracking=0,trackedPoints=null,pendingPoints=null,pendingCount=0,lastDetection=0;
+function smoothOutline(box,width,height,time){
+  if(!box.detected){
+    if(time-lastDetection>350){trackedPoints=null;pendingPoints=null;pendingCount=0;updateOutline(null)}
+    return;
+  }
+  lastDetection=time;
+  const incoming=box.corners.map(point=>({x:point.x/width,y:point.y/height}));
+  const difference=(left,right)=>Math.max(...left.map((point,index)=>Math.hypot(point.x-right[index].x,point.y-right[index].y)));
+  if(!trackedPoints)trackedPoints=incoming;
+  else if(difference(trackedPoints,incoming)>.20){
+    pendingCount=pendingPoints&&difference(pendingPoints,incoming)<.07?pendingCount+1:1;
+    pendingPoints=incoming;
+    if(pendingCount>=3){trackedPoints=incoming;pendingPoints=null;pendingCount=0}
+  }else{
+    pendingPoints=null;pendingCount=0;
+    trackedPoints=trackedPoints.map((point,index)=>({x:point.x*.72+incoming[index].x*.28,y:point.y*.72+incoming[index].y*.28}));
+  }
+  const corners=trackedPoints.map(point=>({x:point.x*width,y:point.y*height}));
+  updateOutline({corners,detected:true},width,height);
+}
 function track(time){
   if(!stream)return;
-  if(video.readyState>=2&&time-lastTracking>140){
+  if(video.readyState>=2&&time-lastTracking>80){
     lastTracking=time;
     const [width,height]=dimensions(video),scale=Math.min(1,320/Math.max(width,height));
     if(width&&height){
       tracking.width=Math.round(width*scale);tracking.height=Math.round(height*scale);
       trackingContext.drawImage(video,0,0,tracking.width,tracking.height);
       const box=locate(tracking,trackingContext);
-      updateOutline(box.detected?box:null,tracking.width,tracking.height);
+      smoothOutline(box,tracking.width,tracking.height,time);
     }
   }
   trackingHandle=requestAnimationFrame(track);
@@ -204,6 +264,59 @@ function visualDistance(left,right){
   for(let index=0;index<left.length;index++)error+=Math.abs(left[index]-right[index]-shift);
   return error/left.length;
 }
+function fineFeature(source,box=null){
+  const sample=document.createElement('canvas');sample.width=48;sample.height=68;
+  const drawing=sample.getContext('2d',{willReadFrequently:true});
+  if(box?.corners){
+    const [topLeft,topRight,bottomRight,bottomLeft]=box.corners;
+    const pixels=context.getImageData(0,0,frame.width,frame.height).data;
+    const image=drawing.createImageData(48,68);
+    for(let row=0;row<68;row++)for(let column=0;column<48;column++){
+      const across=(column+.5)/48,down=(row+.5)/68;
+      const x=(1-down)*(topLeft.x*(1-across)+topRight.x*across)+down*(bottomLeft.x*(1-across)+bottomRight.x*across);
+      const y=(1-down)*(topLeft.y*(1-across)+topRight.y*across)+down*(bottomLeft.y*(1-across)+bottomRight.y*across);
+      const left=Math.max(0,Math.min(frame.width-1,Math.floor(x))),top=Math.max(0,Math.min(frame.height-1,Math.floor(y)));
+      const offset=(top*frame.width+left)*4,target=(row*48+column)*4;
+      for(let channel=0;channel<4;channel++)image.data[target+channel]=pixels[offset+channel];
+    }
+    drawing.putImageData(image,0,0);
+  }else drawing.drawImage(source,0,0,48,68);
+  const pixels=drawing.getImageData(0,0,48,68).data,gray=new Float32Array(48*68);
+  let mean=0,variance=0;
+  for(let index=0;index<gray.length;index++){
+    const offset=index*4;gray[index]=pixels[offset]*.299+pixels[offset+1]*.587+pixels[offset+2]*.114;mean+=gray[index];
+  }
+  mean/=gray.length;
+  for(const value of gray)variance+=(value-mean)**2;
+  const deviation=Math.sqrt(variance/gray.length)+8;
+  return {gray:Float32Array.from(gray,value=>(value-mean)/deviation),pixels};
+}
+function fineDistance(left,right){
+  let light=0,gradient=0,color=0,count=0;
+  for(let row=2;row<66;row++)for(let column=2;column<46;column++){
+    const index=row*48+column,offset=index*4;
+    light+=Math.abs(left.gray[index]-right.gray[index]);
+    gradient+=Math.abs((left.gray[index+1]-left.gray[index-1])-(right.gray[index+1]-right.gray[index-1]));
+    gradient+=Math.abs((left.gray[index+48]-left.gray[index-48])-(right.gray[index+48]-right.gray[index-48]));
+    for(let channel=0;channel<2;channel++){
+      const a=left.pixels[offset+channel]-left.pixels[offset+2],b=right.pixels[offset+channel]-right.pixels[offset+2];
+      color+=Math.abs(a-b)/128;
+    }
+    count++;
+  }
+  return (light*.5+gradient*.18+color*.12)/count;
+}
+function fineReference(card){
+  if(!features.has(card.id))features.set(card.id,new Promise(resolve=>{
+    if(!card.image){resolve(null);return}
+    const image=new Image();image.crossOrigin='anonymous';
+    const timeout=setTimeout(()=>resolve(null),8000);
+    image.onload=()=>{clearTimeout(timeout);try{resolve(fineFeature(image))}catch{resolve(null)}};
+    image.onerror=()=>{clearTimeout(timeout);resolve(null)};
+    image.src=card.image.replace(/\/$/,'')+'/low.webp';
+  }));
+  return features.get(card.id);
+}
 function visualIndex(){
   if(!visualPromise)visualPromise=(async()=>{
     let records=window.CARDTRELLIS_EMBEDDED_INDEX;
@@ -217,17 +330,33 @@ function visualIndex(){
   return visualPromise;
 }
 async function recognizeVisual(source,box,token){
-  if(!box.detected){guide('Looking for the card','Keep all four edges visible.');stableFrames=0;return true}
+  if(!box.detected){diagnostic('Card outline not found.');guide('Looking for the card','Keep all four edges visible.');stableFrames=0;return true}
   const [index,cards]=await Promise.all([visualIndex(),catalogue()]);
   if(token!==generation)return true;
   const input=visualSignature(frame,box);
-  const ranked=index.map(record=>({id:record.id,distance:visualDistance(input,record.values)})).sort((left,right)=>left.distance-right.distance).slice(0,6);
+  let ranked=index.map(record=>({id:record.id,distance:visualDistance(input,record.values)})).sort((left,right)=>left.distance-right.distance).slice(0,6);
   const lookup=new Map(cards.map(card=>[card.id,card]));
-  const matches=ranked.map(record=>lookup.get(record.id)).filter(Boolean);
+  let matches=ranked.map(record=>lookup.get(record.id)).filter(Boolean);
   if(!matches.length||ranked[0].distance>3.1){
+    diagnostic('Outline found. No close artwork match. Best distance '+ranked[0].distance.toFixed(2)+'.');
     stableFrames=0;lastId='';guide('Card outline found','Move closer and reduce reflections while we identify it.');return true;
   }
-  const confident=ranked[0].distance<1.6&&ranked[1].distance-ranked[0].distance>.18;
+  let confident=ranked[0].distance<1.6&&ranked[1].distance-ranked[0].distance>.18;
+  if(!confident&&ranked[0].distance<2.4){
+    const inputFine=fineFeature(frame,box);
+    const refined=await Promise.all(ranked.filter(record=>lookup.has(record.id)).map(async record=>{
+      const card=lookup.get(record.id),reference=await fineReference(card);
+      return {...record,fine:reference?fineDistance(inputFine,reference):Infinity};
+    }));
+    if(token!==generation)return true;
+    refined.sort((left,right)=>left.fine-right.fine);
+    if(refined.length>1&&Number.isFinite(refined[0].fine)){
+      ranked=refined;matches=ranked.map(record=>lookup.get(record.id));
+      confident=ranked[0].fine<.9&&ranked[1].fine-ranked[0].fine>.035;
+    }
+  }
+  diagnostic('Best candidate '+matches[0]?.id+' · artwork distance '+ranked[0].distance.toFixed(2)
+    +' · '+(confident?'confidence check passed':'needs more evidence')+'.');
   const best=matches[0];
   function remember(id){
     stableFrames=lastId===id&&Date.now()-lastSeen<12000?stableFrames+1:1;
@@ -309,15 +438,19 @@ async function recognize(source,token){
 function stop(showMessage=true){
   generation++;clearTimeout(timer);if(stream)stream.getTracks().forEach(track=>track.stop());stream=null;
   if(trackingHandle!==null)cancelAnimationFrame(trackingHandle);trackingHandle=null;updateOutline(null);stableFrames=0;
+  trackedPoints=null;pendingPoints=null;pendingCount=0;lastDetection=0;lastTracking=0;
   const fixed=stage.querySelector('.scan-frame');if(fixed)fixed.style.display='';
   video.srcObject=null;stage.classList.remove('camera-on');element('startCamera').disabled=false;element('stopCamera').disabled=true;
   progress(false);lastId='';if(showMessage)guide('Camera stopped','Start the camera when ready.');
 }
 async function tick(token){
   if(!stream||token!==generation)return;
+  const started=Date.now();
   try{if(video.readyState>=2)await recognize(video,token)}catch(error){
     if(token===generation)guide('Recognition unavailable',error.message+'. Check your connection and try again.');
   }
+  const output=element('scanDiagnostics');
+  if(output&&!output.textContent.includes('Last scan:'))output.textContent+=' Last scan: '+(Date.now()-started)+' ms.';
   if(stream&&token===generation)timer=setTimeout(()=>tick(token),900);
 }
 element('startCamera').onclick=async()=>{
