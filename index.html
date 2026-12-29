@@ -78,11 +78,30 @@
           <span>Search</span>
           <input id="collectionFilter" type="search" placeholder="Search your collection" autocomplete="off">
         </label>
+        <div class="collection-tools">
+          <label><span>Sort</span><select id="collectionSort"><option value="recent">Recently added</option><option value="name">Name</option><option value="value">Value</option></select></label>
+          <label><span>Set</span><select id="collectionSetFilter"><option value="all">All sets</option></select></label>
+          <button class="secondary-button compact-button" id="setsViewBtn" type="button">Sets</button>
+        </div>
         <div id="collectionCards" class="card-list empty-state">
           <div class="empty-mark">+</div>
           <strong>No cards saved yet</strong>
           <p>Search the card database to add your first card.</p>
         </div>
+      </section>
+
+      <section id="setsView" class="view">
+        <div class="page-heading">
+          <p class="eyebrow">COLLECTION ORGANISATION</p>
+          <h1>Sets &amp; binders</h1>
+          <p>Group the cards you own by set. Completion targets will appear when a set catalogue is connected.</p>
+        </div>
+        <div id="setsSummary" class="set-list empty-state">
+          <div class="empty-mark">+</div>
+          <strong>No sets represented yet</strong>
+          <p>Add a real card to start a set group.</p>
+        </div>
+        <button class="secondary-button full-button" type="button" data-tab="collectionView">Back to cards</button>
       </section>
 
       <section id="addView" class="view">
@@ -172,8 +191,14 @@
           <span class="setting-value">On device</span>
         </div>
         <button class="secondary-button full-button" id="exportBtn" type="button">Export collection backup</button>
+        <button class="secondary-button full-button" id="importBtn" type="button">Restore a collection backup</button>
+        <input id="importInput" type="file" accept="application/json" hidden>
+        <div class="status-card">
+          <strong>Prototype status</strong>
+          <p>Search and text-assisted scanning are usable in this browser draft. Live market prices, live exchange rates, visual recognition and native iPhone packaging still need production services.</p>
+        </div>
         <button class="danger-button full-button" id="clearBtn" type="button">Clear CardTrellis collection</button>
-        <p class="fine-print">Market values are references, not guaranteed sale prices. Exchange rates in this prototype are illustrative until a live rate provider is connected.</p>
+        <p class="fine-print">Backups are only imported when you select a file. No sample cards are bundled. Market values are references, not guaranteed sale prices.</p>
       </section>
     </main>
 
@@ -183,6 +208,9 @@
       <button class="tab scan-tab" type="button" data-tab="scanView">Scan</button>
       <button class="tab" type="button" data-tab="addView">Add</button>
     </nav>
+  </div>
+  <div id="cardDetailModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Card details">
+    <div class="modal-card" data-modal-content></div>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="app.js"></script>

@@ -12,6 +12,7 @@ on:
       - "scanner.js"
       - "manifest.json"
       - "icon.svg"
+      - "sw.js"
       - "CardVault-iOS/**"
       - ".github/workflows/ios-build.yml"
   pull_request:
@@ -22,6 +23,7 @@ on:
       - "scanner.js"
       - "manifest.json"
       - "icon.svg"
+      - "sw.js"
       - "CardVault-iOS/**"
       - ".github/workflows/ios-build.yml"
   workflow_dispatch:
@@ -53,6 +55,9 @@ jobs:
           grep -q "CardTrellis" index.html
           grep -q "cardtrellis_collection_v1" app.js
           grep -q "data-fallback" app.js
+          grep -q "cardDetailModal" index.html
+          grep -q "importInput" index.html
+          grep -q "setsView" index.html
       - name: Check icon markup
         run: python -c "from xml.etree import ElementTree; ElementTree.parse('icon.svg')"
 

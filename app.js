@@ -72,7 +72,7 @@ function money(eur){
   return new Intl.NumberFormat(undefined,{style:'currency',currency:selectedCurrency,maximumFractionDigits:selectedCurrency==='JPY'||selectedCurrency==='KRW'?0:2}).format(eur*config.rate).replace(selectedCurrency==='EUR'?'EUR':'',config.symbol);
 }
 function rowHTML(card){
-  return '<div class="card-row">'+storedImageMarkup(card)+'<div class="card-info"><strong>'+esc(card.name)+'</strong><small>'+esc(card.setName||'Unknown set')+' · #'+esc(card.localId||'?')+'<br>'+esc(card.variant||'normal')+' · Qty '+String(card.quantity||1)+'</small></div><div class="card-price">'+money(card.price)+'</div><button class="mini-button" type="button" data-remove="'+esc(card.key)+'">Remove</button></div>';
+  return '<div class="card-row" data-card-row="'+esc(card.key)+'">'+storedImageMarkup(card)+'<div class="card-info"><strong>'+esc(card.name)+'</strong><small>'+esc(card.setName||'Unknown set')+' · #'+esc(card.localId||'?')+'<br>'+esc(card.variant||'normal')+' · Qty '+String(card.quantity||1)+'</small><button class="mini-button details-button" type="button" data-details="'+esc(card.key)+'">Details</button></div><div class="card-price">'+money(card.price)+'</div><button class="mini-button" type="button" data-remove="'+esc(card.key)+'">Remove</button></div>';
 }
 function renderAll(){
   const unique=collection.length;
@@ -89,16 +89,81 @@ function renderAll(){
   $('#recentCards').className='card-list'+(recent.length?'':' empty-state');
   $('#recentCards').innerHTML=recent.length?recent.map(rowHTML).join(''):'<div class="empty-mark">+</div><strong>Your collection starts here</strong><p>No demo cards are loaded. Add a real card by searching or scanning it.</p><button class="primary-button" type="button" data-tab="addView">Add a card</button>';
   $('#collectionCards').className='card-list'+(collection.length?'':' empty-state');
+  populateCollectionSetFilter();
   renderCollection();
-  wireImageFallbacks();
+  renderSets();
+  wireImageFallbacks($('#recentCards'));
   $$('[data-tab]').forEach(button=>button.onclick=()=>go(button.dataset.tab));
+}
+function wireRowActions(root){
+  if(!root)return;
+  root.querySelectorAll('[data-remove]').forEach(button=>button.onclick=()=>{collection=collection.filter(card=>card.key!==button.dataset.remove);save();showToast('Card removed')});
+  root.querySelectorAll('[data-details]').forEach(button=>button.onclick=()=>openCardDetails(button.dataset.details));
 }
 function renderCollection(){
   const query=($('#collectionFilter')?.value||'').trim().toLowerCase();
-  const matches=collection.filter(card=>(card.name+' '+card.setName+' '+card.localId).toLowerCase().includes(query));
-  $('#collectionCards').innerHTML=matches.length?matches.map(rowHTML).join(''):'<div class="empty-mark">+</div><strong>'+(collection.length?'No matching cards':'No cards saved yet')+'</strong><p>'+(collection.length?'Try another search.':'Search the card database to add your first card.')+'</p>';
-  $$('[data-remove]').forEach(button=>button.onclick=()=>{collection=collection.filter(card=>card.key!==button.dataset.remove);save();showToast('Card removed')});
+  const sort=($('#collectionSort')?.value||'recent');
+  const setFilter=$('#collectionSetFilter')?.value||'all';
+  const matches=collection.filter(card=>{
+    const haystack=(card.name+' '+card.setName+' '+card.localId).toLowerCase();
+    return haystack.includes(query)&&(setFilter==='all'||card.setName===setFilter);
+  }).sort((left,right)=>{
+    if(sort==='name')return (left.name||'').localeCompare(right.name||'');
+    if(sort==='value')return (Number(right.price)||0)*(right.quantity||1)-(Number(left.price)||0)*(left.quantity||1);
+    return String(right.addedAt||'').localeCompare(String(left.addedAt||''));
+  });
+  $('#collectionCards').innerHTML=matches.length?matches.map(rowHTML).join(''):'<div class="empty-mark">+</div><strong>'+(collection.length?'No matching cards':'No cards saved yet')+'</strong><p>'+(collection.length?'Try another search or filter.':'Search the card database to add your first card.')+'</p>';
+  wireRowActions($('#collectionCards'));
   wireImageFallbacks($('#collectionCards'));
+}
+function populateCollectionSetFilter(){
+  const select=$('#collectionSetFilter');
+  if(!select)return;
+  const previous=select.value||'all';
+  const sets=[...new Set(collection.map(card=>card.setName).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  select.innerHTML='<option value="all">All sets</option>'+sets.map(set=>'<option value="'+esc(set)+'">'+esc(set)+'</option>').join('');
+  select.value=sets.includes(previous)?previous:'all';
+}
+function renderSets(){
+  const box=$('#setsSummary');
+  if(!box)return;
+  const groups=new Map();
+  collection.forEach(card=>{
+    const name=card.setName||'Unknown set';
+    const group=groups.get(name)||{name,unique:0,copies:0};
+    group.unique+=1;group.copies+=card.quantity||1;groups.set(name,group);
+  });
+  const sets=[...groups.values()].sort((a,b)=>a.name.localeCompare(b.name));
+  box.className='set-list'+(sets.length?'':' empty-state');
+  box.innerHTML=sets.length?sets.map(group=>'<article class="set-card"><div class="set-card-top"><div><strong>'+esc(group.name)+'</strong><small>'+group.unique+' unique card'+(group.unique===1?'':'s')+' saved</small></div><span class="set-count">'+group.copies+' cop'+(group.copies===1?'y':'ies')+'</span></div><div class="progress-track" aria-label="Cards saved from '+esc(group.name)+'"><i></i></div><p class="set-note">Binder view is ready. Set completion percentage needs the full set catalogue.</p></article>').join(''):'<div class="empty-mark">+</div><strong>No sets represented yet</strong><p>Add a real card to start a set group.</p>';
+}
+function openCardDetails(key){
+  const card=collection.find(item=>item.key===key);
+  const modal=$('#cardDetailModal');
+  if(!card||!modal)return;
+  modal.querySelector('[data-modal-content]').innerHTML='<div class="modal-head"><h2>'+esc(card.name)+'</h2><button class="modal-close" id="modalClose" type="button" aria-label="Close">×</button></div><div class="detail-layout">'+storedImageMarkup(card)+'<div class="detail-copy"><strong>'+esc(card.setName||'Unknown set')+'</strong><p>Review the saved printing and your personal collection notes.</p><div class="detail-meta"><div class="detail-field"><span>Collector no.</span><strong>'+esc(card.localId||'—')+'</strong></div><div class="detail-field"><span>Rarity</span><strong>'+esc(card.rarity||'—')+'</strong></div><div class="detail-field"><span>Illustrator</span><strong>'+esc(card.illustrator||'—')+'</strong></div><div class="detail-field"><span>Reference value</span><strong>'+money(card.price)+'</strong></div></div></div></div><div class="detail-editor"><label>Condition<select data-detail-field="condition"><option value="unknown">Not graded</option><option value="near-mint">Near mint</option><option value="excellent">Excellent</option><option value="played">Played</option></select></label><label>Variant<select data-detail-field="variant"><option value="normal">Normal</option><option value="holo">Holo</option><option value="reverse-holo">Reverse holo</option><option value="first-edition">First edition</option></select></label></div><button class="primary-button full-button" type="button" data-modal-add>Another copy</button>';
+  const condition=modal.querySelector('[data-detail-field="condition"]');
+  const variant=modal.querySelector('[data-detail-field="variant"]');
+  condition.value=card.condition||'unknown';variant.value=card.variant||'normal';
+  [condition,variant].forEach(field=>field.onchange=()=>{card[field.dataset.detailField]=field.value;localStorage.setItem(STORAGE_KEY,JSON.stringify(collection));renderAll();showToast('Card details updated')});
+  modal.querySelector('[data-modal-add]').onclick=()=>addCard(card);
+  modal.querySelector('#modalClose').onclick=closeCardDetails;
+  modal.classList.remove('hidden');
+  wireImageFallbacks(modal);
+}
+function closeCardDetails(){const modal=$('#cardDetailModal');if(modal)modal.classList.add('hidden')}
+function importBackup(file){
+  if(!file)return;
+  file.text().then(raw=>{
+    const parsed=JSON.parse(raw);
+    const incoming=Array.isArray(parsed)?parsed:parsed.collection;
+    if(!Array.isArray(incoming))throw new Error('invalid backup');
+    const valid=incoming.filter(card=>card&&card.id&&card.name&&(card.image||card.imageUrl)).map(card=>({...card,key:card.key||card.id+'|'+(card.variant||'normal'),image:card.image||card.imageUrl,quantity:Math.max(1,Number(card.quantity)||1),source:'imported-backup'}));
+    if(!valid.length)throw new Error('empty backup');
+    const byKey=new Map(collection.map(card=>[card.key,card]));
+    valid.forEach(card=>{const existing=byKey.get(card.key);if(existing)existing.quantity=(existing.quantity||1)+card.quantity;else{byKey.set(card.key,card);collection.push(card)}});
+    localStorage.setItem(STORAGE_KEY,JSON.stringify(collection));renderAll();showToast(valid.length+' card record'+(valid.length===1?'':'s')+' restored');
+  }).catch(()=>showToast('That file is not a valid CardTrellis backup'));
 }
 async function searchCards(){
   const query=$('#cardSearch').value.trim();
@@ -138,13 +203,19 @@ function populateCurrencies(){
 }
 $('#settingsBtn').onclick=()=>go('settingsView');
 $('#collectionFilter').oninput=renderCollection;
+$('#collectionSort').onchange=renderCollection;
+$('#collectionSetFilter').onchange=renderCollection;
+$('#setsViewBtn').onclick=()=>go('setsView');
 $('#searchBtn').onclick=searchCards;
 $('#cardSearch').onkeydown=event=>{if(event.key==='Enter')searchCards()};
 $('#exportBtn').onclick=()=>{
   const blob=new Blob([JSON.stringify({app:'CardTrellis',version:1,exportedAt:new Date().toISOString(),collection},null,2)],{type:'application/json'});
   const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download='cardtrellis-backup.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);showToast('Backup exported');
 };
+$('#importBtn').onclick=()=>$('#importInput').click();
+$('#importInput').onchange=event=>{importBackup(event.target.files?.[0]);event.target.value=''};
 $('#clearBtn').onclick=()=>{if(confirm('Clear every CardTrellis card saved in this browser?')){collection=[];save();showToast('Collection cleared')}};
+$('#cardDetailModal').onclick=event=>{if(event.target.id==='cardDetailModal')closeCardDetails()};
 window.CardTrellisAddCard=addCard;
 window.CardTrellisCardImage=cardImageUrl;
 populateCurrencies();
