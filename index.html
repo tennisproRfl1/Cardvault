@@ -3,86 +3,188 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f5f5f7">
+  <meta name="theme-color" content="#f7f8fb">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="CardVault">
+  <meta name="apple-mobile-web-app-title" content="CardTrellis">
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon.svg">
   <link rel="stylesheet" href="styles.css">
-  <title>CardVault</title>
+  <title>CardTrellis</title>
 </head>
 <body>
   <div class="app-shell">
     <header class="topbar">
-      <div class="brand"><div class="brand-mark">CV</div><div><div class="brand-name">CardVault</div><div class="brand-sub">YOUR COLLECTION, IN ONE PLACE</div></div></div>
-      <button class="icon-button" id="settingsBtn" aria-label="Settings">⚙</button>
+      <a class="brand" href="#" data-tab="homeView" aria-label="CardTrellis home">
+        <span class="brand-mark">CT</span>
+        <span>
+          <strong>CardTrellis</strong>
+          <small>PRIVATE CARD COLLECTION</small>
+        </span>
+      </a>
+      <button class="quiet-button" id="settingsBtn" type="button">Settings</button>
     </header>
 
     <main>
       <section id="homeView" class="view active">
-        <div class="welcome-row"><div><p class="eyebrow">YOUR POKÉMON COLLECTION</p><h1>Collection</h1></div><span class="live-pill"><i></i> Personal vault</span></div>
+        <div class="heading-row">
+          <div>
+            <p class="eyebrow">YOUR COLLECTION</p>
+            <h1>Overview</h1>
+          </div>
+          <span class="status-pill">On this device</span>
+        </div>
+
         <div class="value-card">
-          <div class="value-top"><span>ESTIMATED COLLECTION VALUE</span><span class="currency-tag">EUR €</span></div>
-          <div class="value-number" id="totalValue">€0.00</div>
-          <div class="value-foot"><span id="pricedCount">No priced cards yet</span><span>Cardmarket reference</span></div>
-          <div class="value-glow"></div>
+          <div class="value-card-top">
+            <span>ESTIMATED VALUE</span>
+            <span id="currencyTag">EUR €</span>
+          </div>
+          <strong id="totalValue">€0.00</strong>
+          <div class="value-card-foot">
+            <span id="pricedCount">No priced cards yet</span>
+            <span>TCGdex reference</span>
+          </div>
         </div>
-        <div class="stats-grid">
-          <div class="stat-card"><span class="stat-icon">▤</span><strong id="cardCount">0</strong><small>Unique cards</small></div>
-          <div class="stat-card"><span class="stat-icon">▦</span><strong id="copyCount">0</strong><small>Total copies</small></div>
-          <div class="stat-card"><span class="stat-icon">◈</span><strong id="setCount">0</strong><small>Sets represented</small></div>
+
+        <div class="stat-grid">
+          <div class="stat-card"><strong id="cardCount">0</strong><span>Unique cards</span></div>
+          <div class="stat-card"><strong id="copyCount">0</strong><span>Total copies</span></div>
+          <div class="stat-card"><strong id="setCount">0</strong><span>Sets represented</span></div>
         </div>
-        <div class="section-heading"><div><p class="eyebrow">YOUR CARDS</p><h2>Recently added</h2></div><button class="text-button" data-go="collectionView">See all</button></div>
-        <div id="recentCards" class="card-list empty-state"><div class="empty-icon">✧</div><strong>Your collection starts here</strong><p>Add your first card using the search or scanner.</p><button class="primary-button" data-go="addView">Add a card</button></div>
+
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">YOUR CARDS</p>
+            <h2>Recently added</h2>
+          </div>
+          <button class="text-button" type="button" data-tab="collectionView">See all</button>
+        </div>
+        <div id="recentCards" class="card-list empty-state">
+          <div class="empty-mark">+</div>
+          <strong>Your collection starts here</strong>
+          <p>No demo cards are loaded. Add a real card by searching or scanning it.</p>
+          <button class="primary-button" type="button" data-tab="addView">Add a card</button>
+        </div>
       </section>
 
       <section id="collectionView" class="view">
-        <div class="page-heading"><p class="eyebrow">YOUR PERSONAL LIBRARY</p><h1>My cards</h1><p>Every card you add is saved on this device.</p></div>
-        <div class="search-wrap"><span>⌕</span><input id="collectionFilter" placeholder="Search your collection"></div>
-        <div id="collectionCards" class="card-list empty-state"><div class="empty-icon">▤</div><strong>No cards saved yet</strong><p>Search the card database to add cards.</p></div>
+        <div class="page-heading">
+          <p class="eyebrow">YOUR PERSONAL LIBRARY</p>
+          <h1>My cards</h1>
+          <p>Cards saved here come from your own search or scan actions.</p>
+        </div>
+        <label class="search-wrap" for="collectionFilter">
+          <span>Search</span>
+          <input id="collectionFilter" type="search" placeholder="Search your collection" autocomplete="off">
+        </label>
+        <div id="collectionCards" class="card-list empty-state">
+          <div class="empty-mark">+</div>
+          <strong>No cards saved yet</strong>
+          <p>Search the card database to add your first card.</p>
+        </div>
       </section>
 
       <section id="addView" class="view">
-        <div class="page-heading"><p class="eyebrow">GROW YOUR VAULT</p><h1>Add cards</h1><p>Find the exact printing before adding it to your collection.</p></div>
-        <div class="search-wrap"><span>⌕</span><input id="cardSearch" placeholder="Search Pokémon or card name"><button id="searchBtn">Search</button></div>
-        <div class="hint">Try a name such as Charizard, Pikachu or Umbreon.</div>
-        <div id="searchResults" class="result-grid"><div class="empty-state compact"><div class="empty-icon">⌕</div><p>Search the card database to get started.</p></div></div>
+        <div class="page-heading">
+          <p class="eyebrow">GROW YOUR COLLECTION</p>
+          <h1>Add a card</h1>
+          <p>Choose the exact printing and review its artwork before saving it.</p>
+        </div>
+        <div class="search-wrap">
+          <span>Search</span>
+          <input id="cardSearch" type="search" placeholder="Pokémon or card name" autocomplete="off">
+          <button id="searchBtn" type="button">Find</button>
+        </div>
+        <p class="helper-text">Try Charizard, Pikachu, Umbreon or any card name.</p>
+        <div id="searchResults" class="result-list">
+          <div class="empty-state compact">
+            <strong>Search the card database</strong>
+            <p>Each result uses artwork linked to the selected card record.</p>
+          </div>
+        </div>
       </section>
 
       <section id="scanView" class="view">
-        <div class="page-heading"><p class="eyebrow">LIVE CAMERA RECOGNITION</p><h1>Card scanner</h1><p>Place one Pokémon card inside the frame. CardVault reads printed text and checks matching printings.</p></div>
-        <div class="live-scanner"><div class="camera-stage" id="cameraStage">
-          <video id="scannerVideo" autoplay muted playsinline></video>
-          <div class="camera-placeholder"><div class="camera-placeholder-icon">◎</div><strong>Camera ready when you are</strong><span>Use the rear camera and place one card in view.</span></div>
-          <div class="scan-frame"></div><div class="camera-corner top-left"></div><div class="camera-corner top-right"></div><div class="camera-corner bottom-left"></div><div class="camera-corner bottom-right"></div><div class="camera-live-tag"><i></i> LIVE SCAN</div>
-        </div><div class="scan-guidance"><span class="guidance-dot"></span><div><strong id="guidanceTitle">Ready to scan</strong><p id="guidanceText">Start the camera and keep the full card inside the frame.</p></div></div>
-        <div class="scan-controls"><button class="primary-button" id="startCamera">Start camera</button><button class="secondary-button" id="stopCamera" disabled>Stop</button></div>
-        <div class="scan-progress hidden" id="scanProgress"><div class="scan-progress-bar"><i id="scanProgressBar"></i></div><span id="scanProgressText">Preparing text recognition…</span></div></div>
+        <div class="page-heading">
+          <p class="eyebrow">LIVE CAMERA</p>
+          <h1>Scan a card</h1>
+          <p>CardTrellis reads visible text and shows real card records for you to review.</p>
+        </div>
+
+        <div class="scanner-panel">
+          <div id="cameraStage" class="camera-stage">
+            <video id="scannerVideo" autoplay muted playsinline></video>
+            <div class="camera-placeholder">
+              <strong>Camera ready</strong>
+              <span>Use the rear camera and place one full card inside the frame.</span>
+            </div>
+            <div class="scan-frame" aria-hidden="true"></div>
+            <span class="camera-tag">LIVE</span>
+          </div>
+          <div class="scan-guidance">
+            <span class="guidance-dot" aria-hidden="true"></span>
+            <div>
+              <strong id="guidanceTitle">Ready to scan</strong>
+              <p id="guidanceText">Start the camera and keep the full card inside the frame.</p>
+            </div>
+          </div>
+          <div class="scan-controls">
+            <button class="primary-button" id="startCamera" type="button">Start camera</button>
+            <button class="secondary-button" id="stopCamera" type="button" disabled>Stop</button>
+          </div>
+          <div id="scanProgress" class="scan-progress hidden">
+            <div><i id="scanProgressBar"></i></div>
+            <span id="scanProgressText">Preparing text recognition</span>
+          </div>
+        </div>
+
         <canvas id="scannerCanvas" class="hidden"></canvas>
-        <div id="scannerMatches" class="scanner-matches"><div class="scanner-empty"><strong>What CardVault checks</strong><p>Pokémon name, collector number, set, rarity and illustrator. Review the suggested printing before adding it.</p></div></div>
-        <div class="notice"><strong>Privacy and accuracy</strong><p>Camera frames are analysed temporarily on your device for text recognition; CardVault does not save or upload camera images. Text matching can suggest the wrong printing, especially with glare or unusual layouts, so review every result.</p></div>
-        <button class="secondary-button full" id="goSearchFromScan">Search the card database manually</button>
+        <div id="scannerMatches" class="result-list scanner-matches">
+          <div class="info-card">
+            <strong>How scanning works</strong>
+            <p>Text is processed temporarily in your browser. Review the name, set and collector number before adding any result.</p>
+          </div>
+        </div>
+        <div class="notice-card">
+          <strong>Privacy and accuracy</strong>
+          <p>Camera frames are not uploaded or saved. The browser scanner is a text-assisted prototype, so a difficult card may produce several candidates.</p>
+        </div>
+        <button class="secondary-button full-button" type="button" data-tab="addView">Search manually instead</button>
       </section>
+
       <section id="settingsView" class="view">
-        <div class="page-heading"><p class="eyebrow">PREFERENCES</p><h1>Settings</h1><p>CardVault keeps your collection on this device.</p></div>
-        <div class="settings-card"><div><strong>Currency</strong><p>European market prices</p></div><span class="setting-value">EUR €</span></div>
-        <div class="settings-card"><div><strong>Card database</strong><p>Card details and prices from TCGdex</p></div><span class="setting-value">Connected by API</span></div>
-        <div class="settings-card"><div><strong>Collection storage</strong><p>Stored locally in this browser</p></div><span class="setting-value">On-device</span></div>
-        <button class="secondary-button full" id="exportBtn">Export collection backup</button>
-        <button class="danger-button full" id="clearBtn">Delete all collection data</button>
-        <p class="fine-print">Market prices are estimates, not guaranteed sale prices. Condition, language, edition, grading and variant can materially change a card's value.</p>
+        <div class="page-heading">
+          <p class="eyebrow">PREFERENCES</p>
+          <h1>Settings</h1>
+          <p>This preview keeps collection data in this browser.</p>
+        </div>
+        <label class="setting-row" for="currencySelect">
+          <span><strong>Display currency</strong><small>Converted from the EUR market reference</small></span>
+          <select id="currencySelect"></select>
+        </label>
+        <div class="setting-row">
+          <span><strong>Card artwork</strong><small>Images are linked to the selected TCGdex card</small></span>
+          <span class="setting-value">Real artwork</span>
+        </div>
+        <div class="setting-row">
+          <span><strong>Collection storage</strong><small>Fresh CardTrellis preview storage; old demo data is not imported</small></span>
+          <span class="setting-value">On device</span>
+        </div>
+        <button class="secondary-button full-button" id="exportBtn" type="button">Export collection backup</button>
+        <button class="danger-button full-button" id="clearBtn" type="button">Clear CardTrellis collection</button>
+        <p class="fine-print">Market values are references, not guaranteed sale prices. Exchange rates in this prototype are illustrative until a live rate provider is connected.</p>
       </section>
     </main>
 
-    <nav class="tabbar">
-      <button class="tab active" data-tab="homeView"><span>⌂</span><small>Home</small></button>
-      <button class="tab" data-tab="collectionView"><span>▤</span><small>Collection</small></button>
-      <button class="tab scan-tab" data-tab="scanView"><span>◎</span><small>Scan</small></button>
-      <button class="tab" data-tab="addView"><span>＋</span><small>Add</small></button>
+    <nav class="tabbar" aria-label="Primary">
+      <button class="tab active" type="button" data-tab="homeView">Home</button>
+      <button class="tab" type="button" data-tab="collectionView">Cards</button>
+      <button class="tab scan-tab" type="button" data-tab="scanView">Scan</button>
+      <button class="tab" type="button" data-tab="addView">Add</button>
     </nav>
   </div>
-  <div id="toast" class="toast" role="status"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="app.js"></script>
   <script src="scanner.js"></script>
 </body>
