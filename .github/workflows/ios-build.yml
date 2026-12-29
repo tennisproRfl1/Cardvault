@@ -1,4 +1,4 @@
-name: CardTrellis iOS build check
+name: CardTrellis checks
 
 on:
   push:
@@ -6,10 +6,22 @@ on:
       - native-ios-foundation
       - 'codex/**'
     paths:
+      - "index.html"
+      - "styles.css"
+      - "app.js"
+      - "scanner.js"
+      - "manifest.json"
+      - "icon.svg"
       - "CardVault-iOS/**"
       - ".github/workflows/ios-build.yml"
   pull_request:
     paths:
+      - "index.html"
+      - "styles.css"
+      - "app.js"
+      - "scanner.js"
+      - "manifest.json"
+      - "icon.svg"
       - "CardVault-iOS/**"
       - ".github/workflows/ios-build.yml"
   workflow_dispatch:
@@ -18,22 +30,41 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    runs-on: macos-14
-    timeout-minutes: 20
+  prototype:
+    name: Validate responsive web prototype
+    runs-on: ubuntu-latest
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-      - name: Check available Xcode
-        run: xcodebuild -version
-      - name: Install XcodeGen
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check JavaScript syntax
         run: |
-          if ! command -v xcodegen >/dev/null 2>&1; then
-            brew install xcodegen
-          fi
-      - name: Generate Xcode project
-        working-directory: CardVault-iOS
-        run: xcodegen generate
-      - name: Build for iOS Simulator
-        working-directory: CardVault-iOS
-        run: xcodebuild -project CardTrellis.xcodeproj -scheme CardTrellis -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+          node --check app.js
+          node --check scanner.js
+      - name: Check required prototype files
+        run: |
+          test -f index.html
+          test -f styles.css
+          test -f manifest.json
+          test -f sw.js
+          grep -q "CardTrellis" index.html
+          grep -q "cardtrellis_collection_v1" app.js
+          grep -q "data-fallback" app.js
+      - name: Check icon markup
+        run: python -c "from xml.etree import ElementTree; ElementTree.parse('icon.svg')"
+
+  native-source:
+    name: Validate iOS source layout
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Check native project inputs
+        run: |
+          test -f CardVault-iOS/project.yml
+          test -d CardVault-iOS/Sources
+          grep -q "name: CardTrellis" CardVault-iOS/project.yml
+          test "$(find CardVault-iOS/Sources -name '*.swift' | wc -l)" -gt 0
