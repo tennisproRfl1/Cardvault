@@ -31,7 +31,8 @@ async function syncCollection(collectionProvider){
   if(!session)throw Error('Sign in before syncing.');
   const collection=collectionProvider?.()||[];
   const rows=collection.map(card=>({user_id:session.user.id,card_key:card.key,card,updated_at:new Date().toISOString()}));
-  const response=await fetch(config.url+'/rest/v1/'+config.table,{
+  const table=encodeURIComponent(config.table||'cardtrellis_cards');
+  const response=await fetch(config.url+'/rest/v1/'+table+'?on_conflict=user_id,card_key',{
     method:'POST',
    headers:{apikey:config.anonKey,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates'},
    body:JSON.stringify(rows)

@@ -1,0 +1,242 @@
+<!doctype html>
+<script>window.CARDTRELLIS_STORAGE_KEY_OVERRIDE='cardtrellis_draft3_v1';</script>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f8fb">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="CardTrellis">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="stylesheet" href="styles.css">
+  <title>CardTrellis</title>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" data-tab="homeView" aria-label="CardTrellis home">
+        <span class="brand-mark">CT</span>
+        <span>
+          <strong>CardTrellis</strong>
+          <small>PRIVATE CARD COLLECTION</small>
+        </span>
+      </a>
+      <button class="quiet-button" id="settingsBtn" type="button">Settings</button>
+    </header>
+
+    <main>
+      <section id="homeView" class="view active">
+        <div class="heading-row">
+          <div>
+            <p class="eyebrow">YOUR COLLECTION</p>
+            <h1>Overview</h1>
+          </div>
+          <span class="status-pill">On this device</span>
+        </div>
+
+        <div class="value-card">
+          <div class="value-card-top">
+            <span>ESTIMATED VALUE</span>
+            <span id="currencyTag">EUR €</span>
+          </div>
+          <strong id="totalValue">€0.00</strong>
+          <div class="value-card-foot">
+            <span id="pricedCount">No priced cards yet</span>
+            <span>TCGdex reference</span>
+          </div>
+        </div>
+
+        <div class="stat-grid">
+          <div class="stat-card"><strong id="cardCount">0</strong><span>Unique cards</span></div>
+          <div class="stat-card"><strong id="copyCount">0</strong><span>Total copies</span></div>
+          <div class="stat-card"><strong id="setCount">0</strong><span>Sets represented</span></div>
+        </div>
+
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">YOUR CARDS</p>
+            <h2>Recently added</h2>
+          </div>
+          <button class="text-button" type="button" data-tab="collectionView">See all</button>
+        </div>
+        <div id="recentCards" class="card-list empty-state">
+          <div class="empty-mark">+</div>
+          <strong>Your collection starts here</strong>
+          <p>No demo cards are loaded. Add a real card by searching or scanning it.</p>
+          <button class="primary-button" type="button" data-tab="addView">Add a card</button>
+        </div>
+      </section>
+
+      <section id="collectionView" class="view">
+        <div class="page-heading">
+          <p class="eyebrow">YOUR PERSONAL LIBRARY</p>
+          <h1>My cards</h1>
+          <p>Cards saved here come from your own search or scan actions.</p>
+        </div>
+        <label class="search-wrap" for="collectionFilter">
+          <span>Search</span>
+          <input id="collectionFilter" type="search" placeholder="Search your collection" autocomplete="off">
+        </label>
+        <div class="collection-tools">
+          <label><span>Sort</span><select id="collectionSort"><option value="recent">Recently added</option><option value="name">Name</option><option value="value">Value</option></select></label>
+          <label><span>Set</span><select id="collectionSetFilter"><option value="all">All sets</option></select></label>
+          <button class="secondary-button compact-button" id="setsViewBtn" type="button">Sets</button>
+        </div>
+        <div id="collectionCards" class="card-list empty-state">
+          <div class="empty-mark">+</div>
+          <strong>No cards saved yet</strong>
+          <p>Search the card database to add your first card.</p>
+        </div>
+      </section>
+
+      <section id="setsView" class="view">
+        <div class="page-heading">
+          <p class="eyebrow">COLLECTION ORGANISATION</p>
+          <h1>Sets &amp; binders</h1>
+          <p>Group the cards you own by set. Completion targets load from the TCGdex set catalogue when available.</p>
+        </div>
+        <div id="setsSummary" class="set-list empty-state">
+          <div class="empty-mark">+</div>
+          <strong>No sets represented yet</strong>
+          <p>Add a real card to start a set group.</p>
+        </div>
+        <button class="secondary-button full-button" type="button" data-tab="collectionView">Back to cards</button>
+      </section>
+
+      <section id="addView" class="view">
+        <div class="page-heading">
+          <p class="eyebrow">GROW YOUR COLLECTION</p>
+          <h1>Add a card</h1>
+          <p>Choose the exact printing and review its artwork before saving it.</p>
+        </div>
+        <div class="search-wrap">
+          <span>Search</span>
+          <input id="cardSearch" type="search" placeholder="Pokémon or card name" autocomplete="off">
+          <button id="searchBtn" type="button">Find</button>
+        </div>
+        <p class="helper-text">Try Charizard, Pikachu, Umbreon or any card name.</p>
+        <div id="searchResults" class="result-list">
+          <div class="empty-state compact">
+            <strong>Search the card database</strong>
+            <p>Each result uses artwork linked to the selected card record.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="scanView" class="view">
+        <div class="page-heading">
+          <p class="eyebrow">LIVE CAMERA</p>
+          <h1>Scan a card</h1>
+          <p>CardTrellis scans continuously every 0.9 seconds—no shutter button—and shows real card records for you to review.</p>
+        </div>
+
+        <div class="scanner-panel">
+          <div id="cameraStage" class="camera-stage">
+            <video id="scannerVideo" autoplay muted playsinline></video>
+            <div class="camera-placeholder">
+              <strong>Camera ready</strong>
+              <span>Use the rear camera and place one full card inside the frame.</span>
+            </div>
+            <div class="scan-frame" aria-hidden="true"></div>
+            <span class="camera-tag">LIVE</span>
+          </div>
+          <div class="scan-guidance">
+            <span class="guidance-dot" aria-hidden="true"></span>
+            <div>
+              <strong id="guidanceTitle">Ready to scan</strong>
+              <p id="guidanceText">Start the camera and keep the full card inside the frame.</p>
+            </div>
+          </div>
+          <div class="scan-controls">
+            <button class="primary-button" id="startCamera" type="button">Start camera</button>
+            <button class="secondary-button" id="stopCamera" type="button" disabled>Stop</button>
+          </div>
+          <button class="secondary-button full-button" id="captureCardBtn" type="button">Use a card photo</button>
+          <input id="captureInput" type="file" accept="image/*" capture="environment" hidden>
+          <div id="capturePreview" class="capture-preview hidden">
+            <img id="captureImage" alt="Captured card preview">
+            <span id="visualStatus">Photo stays on this device until a recognition provider is configured.</span>
+          </div>
+          <div id="scanProgress" class="scan-progress hidden">
+            <div><i id="scanProgressBar"></i></div>
+            <span id="scanProgressText">Preparing text recognition</span>
+          </div>
+        </div>
+
+        <canvas id="scannerCanvas" class="hidden"></canvas>
+        <div id="scannerMatches" class="result-list scanner-matches">
+          <div class="info-card">
+            <strong>How scanning works</strong>
+            <p>The camera checks a focused card crop every 0.9 seconds, tries contrast variants, caches repeated lookups, and waits for a stable match. Review the name, set and collector number before adding any result.</p>
+          </div>
+        </div>
+        <div class="notice-card">
+          <strong>Privacy and accuracy</strong>
+          <p>Camera frames stay local in this draft. The scanner checks the card region every 0.9 seconds, improves contrast, reads text, caches lookups, and waits for a stable repeated match before showing an automatic detection. A secure Scrydex Vision proxy can replace the OCR fallback without exposing API credentials.</p>
+        </div>
+        <button class="secondary-button full-button" type="button" data-tab="addView">Search manually instead</button>
+      </section>
+
+      <section id="settingsView" class="view">
+        <div class="page-heading">
+          <p class="eyebrow">PREFERENCES</p>
+          <h1>Settings</h1>
+          <p>This preview keeps collection data in this browser.</p>
+        </div>
+        <label class="setting-row" for="currencySelect">
+          <span><strong>Display currency</strong><small>Converted from the EUR market reference</small></span>
+          <select id="currencySelect"></select>
+        </label>
+        <div class="setting-row">
+          <span><strong>Card artwork</strong><small>Images are linked to the selected TCGdex card</small></span>
+          <span class="setting-value">Real artwork</span>
+        </div>
+        <div class="setting-row">
+          <span><strong>Collection storage</strong><small>Fresh CardTrellis preview storage; old demo data is not imported</small></span>
+          <span class="setting-value">On device</span>
+        </div>
+        <div class="setting-row">
+          <span><strong>Market references</strong><small id="marketDataStatus">Loading TCGdex/Cardmarket data when available</small></span>
+          <span class="setting-value" id="marketDataValue">Reference</span>
+        </div>
+        <div class="setting-row">
+          <span><strong>Exchange rates</strong><small id="rateDataStatus">Using fallback rates until refreshed</small></span>
+          <span class="setting-value" id="rateDataValue">Fallback</span>
+        </div>
+        <button class="secondary-button full-button" id="refreshDataBtn" type="button">Refresh prices and exchange rates</button>
+        <button class="secondary-button full-button" id="exportBtn" type="button">Export collection backup</button>
+        <button class="secondary-button full-button" id="importBtn" type="button">Restore a collection backup</button>
+        <input id="importInput" type="file" accept="application/json" hidden>
+        <div class="status-card">
+          <strong>Account sync setup</strong>
+          <p id="syncStatus">Supabase sync is prepared but not connected. Your collection stays on this device until an account provider is configured.</p><label class="setting-row sync-email-row"><span><strong>Sync email</strong><small>Used only to send a secure sign-in link</small></span><input id="syncEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com"></label><button class="secondary-button full-button" id="syncAccountBtn" type="button">Connect secure account</button>
+        </div>
+        <div class="status-card">
+          <strong>Prototype status</strong>
+          <p>Live reference data and set catalogue progress are connected in this draft. Continuous OCR recognition is active with cached lookups, photo recognition, and a secure Scrydex Vision fallback hook; no API credentials are stored in the browser.</p>
+        </div>
+        <button class="danger-button full-button" id="clearBtn" type="button">Clear CardTrellis collection</button>
+        <p class="fine-print">Backups are only imported when you select a file. No sample cards are bundled. Market values are references, not guaranteed sale prices.</p>
+      </section>
+    </main>
+
+    <nav class="tabbar" aria-label="Primary">
+      <button class="tab active" type="button" data-tab="homeView">Home</button>
+      <button class="tab" type="button" data-tab="collectionView">Cards</button>
+      <button class="tab scan-tab" type="button" data-tab="scanView">Scan</button>
+      <button class="tab" type="button" data-tab="addView">Add</button>
+    </nav>
+  </div>
+  <div id="cardDetailModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Card details">
+    <div class="modal-card" data-modal-content></div>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="sync-config.example.js"></script>
+  <script src="sync.js"></script>
+  <script src="app.js"></script>
+  <script src="scanner.js"></script>
+</body>
+</html>

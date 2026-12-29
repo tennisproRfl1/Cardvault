@@ -24,6 +24,7 @@ let collection=loadCollection();
 let setCatalog=loadSetCatalogCache();
 let rateState=loadRateState();
 let toastTimer;
+let activeSearchController=null;
 
 function loadCollection(){
   try{
@@ -90,7 +91,7 @@ function priceFor(card){
 function money(eur){
   if(typeof eur!=='number'||!Number.isFinite(eur))return '—';
   const config=currencies[selectedCurrency];
-  return new Intl.NumberFormat(undefined,{style:'currency',currency:selectedCurrency,maximumFractionDigits:selectedCurrency==='JPY'||selectedCurrency==='KRW'?0:2}).format(eur*config.rate).replace(selectedCurrency==='EUR'?'EUR':'',config.symbol);
+  return new Intl.NumberFormat(undefined,{style:'currency',currency:selectedCurrency,maximumFractionDigits:selectedCurrency==='JPY'||selectedCurrency==='KRW'?0:2}).format(eur*config.rate);
 }
 function rowHTML(card){
   return '<div class="card-row" data-card-row="'+esc(card.key)+'">'+storedImageMarkup(card)+'<div class="card-info"><strong>'+esc(card.name)+'</strong><small>'+esc(card.setName||'Unknown set')+' · #'+esc(card.localId||'?')+'<br>'+esc(card.variant||'normal')+' · Qty '+String(card.quantity||1)+'</small><button class="mini-button details-button" type="button" data-details="'+esc(card.key)+'">Details</button></div><div class="card-price">'+money(card.price)+'</div><button class="mini-button" type="button" data-remove="'+esc(card.key)+'">Remove</button></div>';
@@ -166,6 +167,7 @@ function renderSets(){
   }).join(''):'<div class="empty-mark">+</div><strong>No sets represented yet</strong><p>Add a real card to start a set group.</p>';
 }
 async function loadSetCatalog(){
+  if(setCatalog.size){renderSets();return}
   const ids=[...new Set(collection.map(card=>card.setId||card.id?.split('/')[0]).filter(Boolean))];
   try{
     const response=await fetch(API+'/sets');
@@ -270,14 +272,18 @@ function importBackup(file){
 async function searchCards(){
   const query=$('#cardSearch').value.trim();
   if(query.length<2){showToast('Enter at least two characters');return}
+  activeSearchController?.abort();
+  const controller=new AbortController();
+  activeSearchController=controller;
   const box=$('#searchResults');
   box.innerHTML='<div class="empty-state compact"><strong>Searching</strong><p>Loading card records and artwork.</p></div>';
   try{
-    const response=await fetch(API+'/cards?name='+encodeURIComponent(query)+'&pagination:itemsPerPage=24');
+    const response=await fetch(API+'/cards?name='+encodeURIComponent(query)+'&pagination:itemsPerPage=24',{signal:controller.signal});
     if(!response.ok)throw new Error('search failed');
     const briefs=await response.json();
     if(!Array.isArray(briefs)||!briefs.length){box.innerHTML='<div class="empty-state compact"><strong>No cards found</strong><p>Try a different spelling.</p></div>';return}
-    const details=await Promise.all(briefs.slice(0,24).map(async brief=>{try{const result=await fetch(API+'/cards/'+encodeURIComponent(brief.id));return result.ok?await result.json():brief}catch{return brief}}));
+    const details=await Promise.all(briefs.slice(0,24).map(async brief=>{try{const result=await fetch(API+'/cards/'+encodeURIComponent(brief.id),{signal:controller.signal});return result.ok?await result.json():brief}catch(error){if(error.name==='AbortError')throw error;return brief}}));
+    if(controller.signal.aborted)return;
     box.innerHTML=details.map((card,index)=>{
       const price=priceFor(card);
       const hasArtwork=Boolean(cardImageUrl(card,'low'));
@@ -285,7 +291,12 @@ async function searchCards(){
     }).join('');
     box.querySelectorAll('[data-result-index]').forEach(button=>button.onclick=()=>addCard(details[Number(button.dataset.resultIndex)]));
     wireImageFallbacks(box);
-  }catch{box.innerHTML='<div class="empty-state compact"><strong>Database unavailable</strong><p>Check your connection and try again.</p></div>'}
+  }catch(error){
+    if(error.name==='AbortError')return;
+    box.innerHTML='<div class="empty-state compact"><strong>Database unavailable</strong><p>Check your connection and try again.</p></div>';
+  }finally{
+    if(activeSearchController===controller)activeSearchController=null;
+  }
 }
 function addCard(card){
   const image=cardImageUrl(card,'high')||cardImageUrl(card,'low');
@@ -301,16 +312,22 @@ function setupPhotoCapture(){
   const button=$('#captureCardBtn'),input=$('#captureInput'),preview=$('#capturePreview'),image=$('#captureImage'),status=$('#visualStatus');
   if(!button||!input)return;
   button.onclick=()=>input.click();
-  input.onchange=event=>{
+  input.onchange=async event=>{
     const file=event.target.files?.[0];
     if(!file)return;
     const url=URL.createObjectURL(file);
     image.src=url;
     preview.classList.remove('hidden');
-    if(window.CARDTRELLIS_VISION_PROXY){
-      status.textContent='Photo ready for the secure vision provider. Start the camera for continuous recognition, or review the next detected result.';
+    status.textContent='Photo captured locally. Reading the card and checking possible matches.';
+    if(window.CardTrellisRecognizeImage){
+      try{
+        await window.CardTrellisRecognizeImage(file);
+        status.textContent='Photo processed locally. Review the matches below before adding a card.';
+      }catch(error){
+        status.textContent=error.message||'Photo recognition could not complete. Try the live camera or manual search.';
+      }
     }else{
-      status.textContent='Photo captured locally. Start the camera for continuous OCR matching; the production vision provider is not configured in this preview.';
+      status.textContent='Photo preview ready. Start the camera or manual search after the scanner loads.';
     }
     showToast('Card photo captured locally');
   };

@@ -128,7 +128,7 @@
         <div class="page-heading">
           <p class="eyebrow">LIVE CAMERA</p>
           <h1>Scan a card</h1>
-          <p>CardTrellis reads visible text and shows real card records for you to review.</p>
+          <p>CardTrellis scans continuously every 0.9 seconds—no shutter button—and shows real card records for you to review.</p>
         </div>
 
         <div class="scanner-panel">
@@ -168,12 +168,12 @@
         <div id="scannerMatches" class="result-list scanner-matches">
           <div class="info-card">
             <strong>How scanning works</strong>
-            <p>Text is processed temporarily in your browser. Review the name, set and collector number before adding any result.</p>
+            <p>The camera checks a focused card crop every 0.9 seconds, tries contrast variants, caches repeated lookups, and waits for a stable match. Review the name, set and collector number before adding any result.</p>
           </div>
         </div>
         <div class="notice-card">
           <strong>Privacy and accuracy</strong>
-          <p>Camera frames stay local in this draft. The scanner continuously crops the card region, improves contrast, reads text, and waits for a stable repeated match before showing an automatic detection. A secure Scrydex Vision proxy can replace the OCR fallback without exposing API credentials.</p>
+          <p>Camera frames stay local in this draft. The scanner checks the card region every 0.9 seconds, improves contrast, reads text, caches lookups, and waits for a stable repeated match before showing an automatic detection. A secure Scrydex Vision proxy can replace the OCR fallback without exposing API credentials.</p>
         </div>
         <button class="secondary-button full-button" type="button" data-tab="addView">Search manually instead</button>
       </section>
@@ -214,7 +214,7 @@
         </div>
         <div class="status-card">
           <strong>Prototype status</strong>
-          <p>Live reference data and set catalogue progress are connected in this draft. Continuous OCR recognition is active; a secure Scrydex Vision proxy can replace it without exposing API credentials in the browser.</p>
+          <p>Live reference data and set catalogue progress are connected in this draft. Continuous OCR recognition is active with cached lookups, photo recognition, and a secure Scrydex Vision fallback hook; no API credentials are stored in the browser.</p>
         </div>
         <button class="danger-button full-button" id="clearBtn" type="button">Clear CardTrellis collection</button>
         <p class="fine-print">Backups are only imported when you select a file. No sample cards are bundled. Market values are references, not guaranteed sale prices.</p>

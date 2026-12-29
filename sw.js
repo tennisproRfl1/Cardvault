@@ -1,5 +1,5 @@
-const CACHE='cardtrellis-v8';
-const CORE=['./','./index.html','./styles.css','./app.js','./manifest.json','./icon.svg','./scanner.js'];
+const CACHE='cardtrellis-v9';
+const CORE=['./','./index.html','./styles.css','./app.js','./manifest.json','./icon.svg','./scanner.js','./sync-config.example.js','./sync.js'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE))));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key))))));
 self.addEventListener('fetch',event=>{
