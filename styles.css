@@ -130,3 +130,10 @@ h2{font-size:19px;letter-spacing:-.4px;margin-bottom:0}
 .detail-editor label{color:#9298a8;font-size:9px;text-transform:uppercase;letter-spacing:.4px;font-weight:800}
 .detail-editor select{display:block;width:100%;margin-top:5px;border:1px solid #dfe4ef;border-radius:9px;background:#fff;padding:9px;font-size:11px;color:#303542}
 @media(max-width:390px){.collection-tools{grid-template-columns:1fr 1fr}.collection-tools .compact-button{grid-column:1 / -1}.detail-layout{grid-template-columns:88px 1fr}.detail-layout .card-art{width:88px;height:123px}}
+
+.capture-preview{display:flex;align-items:center;gap:10px;background:#f1f4ff;border:1px solid #dfe6ff;border-radius:14px;padding:10px;margin-top:10px}
+.capture-preview img{width:48px;height:68px;border-radius:8px;object-fit:cover;background:#e6eaf2}
+.capture-preview span{color:#66728b;font-size:10px;line-height:1.45}
+.data-fresh{color:#5267d8!important}
+.data-fallback{color:#a477b6!important}
+.sync-provider{display:flex;align-items:center;justify-content:space-between;gap:12px}

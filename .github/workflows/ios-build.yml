@@ -58,6 +58,9 @@ jobs:
           grep -q "cardDetailModal" index.html
           grep -q "importInput" index.html
           grep -q "setsView" index.html
+          grep -q "captureInput" index.html
+          grep -q "refreshDataBtn" index.html
+          grep -q "RATES_API" app.js
       - name: Check icon markup
         run: python -c "from xml.etree import ElementTree; ElementTree.parse('icon.svg')"
 

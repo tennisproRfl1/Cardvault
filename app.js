@@ -1,6 +1,9 @@
 const API='https://api.tcgdex.net/v2/en';
+const RATES_API='https://api.frankfurter.app/latest?from=EUR';
 const STORAGE_KEY='cardtrellis_collection_v1';
 const CURRENCY_KEY='cardtrellis_currency';
+const RATES_KEY='cardtrellis_live_rates_v1';
+const SETS_KEY='cardtrellis_set_catalog_v1';
 const $=selector=>document.querySelector(selector);
 const $$=selector=>[...document.querySelectorAll(selector)];
 const currencies={
@@ -18,6 +21,8 @@ const currencies={
 let selectedCurrency=localStorage.getItem(CURRENCY_KEY)||'EUR';
 if(!currencies[selectedCurrency])selectedCurrency='EUR';
 let collection=loadCollection();
+let setCatalog=loadSetCatalogCache();
+let rateState=loadRateState();
 let toastTimer;
 
 function loadCollection(){
@@ -25,6 +30,22 @@ function loadCollection(){
     const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');
     return Array.isArray(saved)?saved.filter(card=>card&&card.id&&card.image):[];
   }catch{return []}
+}
+function loadRateState(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(RATES_KEY)||'null');
+    if(saved?.rates&&typeof saved.rates==='object'){
+      Object.entries(saved.rates).forEach(([code,value])=>{if(currencies[code]&&Number.isFinite(Number(value)))currencies[code].rate=Number(value)});
+      return {live:true,updatedAt:saved.updatedAt||null};
+    }
+  }catch{}
+  return {live:false,updatedAt:null};
+}
+function loadSetCatalogCache(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(SETS_KEY)||'[]');
+    return new Map(Array.isArray(saved)?saved.map(item=>[item.id||item.name,item]):[]);
+  }catch{return new Map()}
 }
 function save(){localStorage.setItem(STORAGE_KEY,JSON.stringify(collection));renderAll()}
 function esc(value){return String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]))}
@@ -130,12 +151,79 @@ function renderSets(){
   const groups=new Map();
   collection.forEach(card=>{
     const name=card.setName||'Unknown set';
-    const group=groups.get(name)||{name,unique:0,copies:0};
-    group.unique+=1;group.copies+=card.quantity||1;groups.set(name,group);
+    const id=card.setId||card.id?.split('/')[0]||name;
+    const group=groups.get(id)||{id,name,unique:0,copies:0};
+    group.unique+=1;group.copies+=card.quantity||1;groups.set(id,group);
   });
   const sets=[...groups.values()].sort((a,b)=>a.name.localeCompare(b.name));
   box.className='set-list'+(sets.length?'':' empty-state');
-  box.innerHTML=sets.length?sets.map(group=>'<article class="set-card"><div class="set-card-top"><div><strong>'+esc(group.name)+'</strong><small>'+group.unique+' unique card'+(group.unique===1?'':'s')+' saved</small></div><span class="set-count">'+group.copies+' cop'+(group.copies===1?'y':'ies')+'</span></div><div class="progress-track" aria-label="Cards saved from '+esc(group.name)+'"><i></i></div><p class="set-note">Binder view is ready. Set completion percentage needs the full set catalogue.</p></article>').join(''):'<div class="empty-mark">+</div><strong>No sets represented yet</strong><p>Add a real card to start a set group.</p>';
+  box.innerHTML=sets.length?sets.map(group=>{
+    const target=setCatalog.get(group.id)||setCatalog.get(group.name);
+    const total=Number(target?.cardCount?.total||target?.cardCount||target?.total||0);
+    const percent=total?Math.min(100,Math.round(group.unique/total*100)):0;
+    const progressLabel=total?percent+'% complete':(setCatalog.size?'Catalogue entry unavailable':'Loading catalogue');
+    return '<article class="set-card"><div class="set-card-top"><div><strong>'+esc(group.name)+'</strong><small>'+group.unique+' unique card'+(group.unique===1?'':'s')+' saved'+(total?' of '+total:'')+'</small></div><span class="set-count">'+progressLabel+'</span></div><div class="progress-track" aria-label="'+esc(group.name)+' progress"><i style="width:'+percent+'%"></i></div><p class="set-note">'+(total?'Set progress is based on the TCGdex catalogue.':'Set catalogue target is still loading or unavailable.')+'</p></article>';
+  }).join(''):'<div class="empty-mark">+</div><strong>No sets represented yet</strong><p>Add a real card to start a set group.</p>';
+}
+async function loadSetCatalog(){
+  try{
+    const response=await fetch(API+'/sets');
+    if(!response.ok)throw Error('set catalogue unavailable');
+    const sets=await response.json();
+    if(!Array.isArray(sets))throw Error('invalid set catalogue');
+    setCatalog=new Map(sets.map(set=>[set.id||set.name,set]));
+    sets.forEach(set=>{if(set.name)setCatalog.set(set.name,set)});
+    localStorage.setItem(SETS_KEY,JSON.stringify(sets));
+    renderSets();
+  }catch{
+    if(setCatalog.size)renderSets();
+  }
+}
+async function refreshLiveRates(){
+  try{
+    const response=await fetch(RATES_API);
+    if(!response.ok)throw Error('rate provider unavailable');
+    const payload=await response.json();
+    const rates={EUR:1};
+    Object.keys(currencies).forEach(code=>{if(code!=='EUR'&&Number.isFinite(Number(payload.rates?.[code])))rates[code]=Number(payload.rates[code])});
+    Object.entries(rates).forEach(([code,value])=>{currencies[code].rate=value});
+    const updatedAt=payload.date||new Date().toISOString();
+    localStorage.setItem(RATES_KEY,JSON.stringify({rates,updatedAt}));
+    rateState={live:true,updatedAt};
+  }catch{rateState={...rateState,live:false}}
+  renderRateStatus();
+  renderAll();
+}
+async function refreshMarketReferences(){
+  const records=collection.slice();
+  let refreshed=0;
+  for(const record of records){
+    try{
+      const response=await fetch(API+'/cards/'+encodeURIComponent(record.id));
+      if(!response.ok)continue;
+      const card=await response.json();
+      const price=priceFor(card);
+      if(price!==null){record.price=price;record.pricingUpdatedAt=new Date().toISOString();record.pricingSource='TCGdex / Cardmarket';refreshed++}
+      record.setId=record.setId||card.set?.id||record.id?.split('/')[0]||'';
+    }catch{}
+  }
+  localStorage.setItem(STORAGE_KEY,JSON.stringify(collection));
+  renderAll();
+  renderMarketStatus(refreshed);
+  return refreshed;
+}
+function renderRateStatus(){
+  const status=$('#rateDataStatus'),value=$('#rateDataValue');
+  if(!status||!value)return;
+  if(rateState.live){status.textContent='Frankfurter/ECB reference updated '+(rateState.updatedAt||'');status.className='data-fresh';value.textContent='Live reference';value.className='setting-value data-fresh'}
+  else{status.textContent='Provider unavailable; using last saved or fallback rates';status.className='data-fallback';value.textContent='Fallback';value.className='setting-value data-fallback'}
+}
+function renderMarketStatus(count=null){
+  const status=$('#marketDataStatus'),value=$('#marketDataValue');
+  if(!status||!value)return;
+  const latest=collection.map(card=>card.pricingUpdatedAt).filter(Boolean).sort().pop();
+  status.textContent=count===null?(latest?'Last refreshed '+latest:'TCGdex/Cardmarket references on search'):(count+' card reference'+(count===1?'':'s')+' refreshed');
+  value.textContent=latest?'Updated':'Reference';
 }
 function openCardDetails(key){
   const card=collection.find(item=>item.key===key);
@@ -158,7 +246,7 @@ function importBackup(file){
     const parsed=JSON.parse(raw);
     const incoming=Array.isArray(parsed)?parsed:parsed.collection;
     if(!Array.isArray(incoming))throw new Error('invalid backup');
-    const valid=incoming.filter(card=>card&&card.id&&card.name&&(card.image||card.imageUrl)).map(card=>({...card,key:card.key||card.id+'|'+(card.variant||'normal'),image:card.image||card.imageUrl,quantity:Math.max(1,Number(card.quantity)||1),source:'imported-backup'}));
+    const valid=incoming.filter(card=>card&&card.id&&card.name&&(card.image||card.imageUrl)).map(card=>({...card,key:card.key||card.id+'|'+(card.variant||'normal'),image:card.image||card.imageUrl,setId:card.setId||card.id.split('/')[0]||'',quantity:Math.max(1,Number(card.quantity)||1),source:'imported-backup'}));
     if(!valid.length)throw new Error('empty backup');
     const byKey=new Map(collection.map(card=>[card.key,card]));
     valid.forEach(card=>{const existing=byKey.get(card.key);if(existing)existing.quantity=(existing.quantity||1)+card.quantity;else{byKey.set(card.key,card);collection.push(card)}});
@@ -191,14 +279,34 @@ function addCard(card){
   const key=card.id+'|normal';
   const existing=collection.find(item=>item.key===key);
   if(existing){existing.quantity=(existing.quantity||1)+1;save();showToast('Another copy added');return}
-  collection.push({key,id:card.id,name:card.name,localId:card.localId||'',setName:card.set?.name||'',rarity:card.rarity||'',illustrator:card.illustrator||'',image,price:priceFor(card),quantity:1,variant:'normal',source:'user-search-or-scan',addedAt:new Date().toISOString()});
+  collection.push({key,id:card.id,name:card.name,localId:card.localId||'',setId:card.set?.id||card.id?.split('/')[0]||'',setName:card.set?.name||'',rarity:card.rarity||'',illustrator:card.illustrator||'',image,price:priceFor(card),pricingUpdatedAt:new Date().toISOString(),pricingSource:'TCGdex / Cardmarket',quantity:1,variant:'normal',source:'user-search-or-scan',addedAt:new Date().toISOString()});
   save();
   showToast(card.name+' added');
+}
+function setupPhotoCapture(){
+  const button=$('#captureCardBtn'),input=$('#captureInput'),preview=$('#capturePreview'),image=$('#captureImage'),status=$('#visualStatus');
+  if(!button||!input)return;
+  button.onclick=()=>input.click();
+  input.onchange=event=>{
+    const file=event.target.files?.[0];
+    if(!file)return;
+    const url=URL.createObjectURL(file);
+    image.src=url;
+    preview.classList.remove('hidden');
+    status.textContent='Photo captured locally. A visual model endpoint is required to identify it automatically; use Start camera or Search to match it for now.';
+    showToast('Card photo captured locally');
+  };
+}
+function configureSyncFoundation(){
+  const status=$('#syncStatus');
+  if(status)status.textContent='No account-sync provider is connected. Collection data is not uploaded. Choose a provider and add its configuration before enabling sync.';
 }
 function populateCurrencies(){
   const select=$('#currencySelect');
   select.innerHTML=Object.entries(currencies).map(([code,item])=>'<option value="'+code+'">'+code+' · '+item.label+'</option>').join('');
   select.value=selectedCurrency;
+  renderRateStatus();
+  renderMarketStatus();
   select.onchange=()=>{selectedCurrency=select.value;localStorage.setItem(CURRENCY_KEY,selectedCurrency);renderAll();showToast('Currency updated')};
 }
 $('#settingsBtn').onclick=()=>go('settingsView');
@@ -206,6 +314,7 @@ $('#collectionFilter').oninput=renderCollection;
 $('#collectionSort').onchange=renderCollection;
 $('#collectionSetFilter').onchange=renderCollection;
 $('#setsViewBtn').onclick=()=>go('setsView');
+$('#refreshDataBtn').onclick=async()=>{showToast('Refreshing market data');await refreshLiveRates();const count=await refreshMarketReferences();showToast(count+' market reference'+(count===1?'':'s')+' refreshed')};
 $('#searchBtn').onclick=searchCards;
 $('#cardSearch').onkeydown=event=>{if(event.key==='Enter')searchCards()};
 $('#exportBtn').onclick=()=>{
