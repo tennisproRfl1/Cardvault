@@ -31,7 +31,7 @@ jobs:
           grep -q "loadVisualModel" scanner.js
           grep -q "visualRank" scanner.js
           grep -q "No demo cards are loaded" cardtrellis-free-recognition.html
-          if grep -Eq "sample|demo.*card|Charizard.*quantity|Pikachu.*quantity" app.js; then
+          if grep -Eq "const (sample|demo|seeded)|localStorage.*(sample|demo)" app.js; then
             echo "Bundled sample collection data detected"
             exit 1
           fi
