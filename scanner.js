@@ -78,7 +78,7 @@ function loop(){
       busy=false;
     }
     loop();
-  },1800);
+  },900);
 }
 function drawVariants(){
   const width=video.videoWidth,height=video.videoHeight;
@@ -143,9 +143,9 @@ async function inspectFrame(){
     }catch{guide('Vision provider unavailable','Using the local browser fallback while the provider reconnects.','warn')}
   }
   guide('Reading the card','Trying the focused card region and enhanced text versions.','good');
-  const results=[];
-  for(const source of [variants.normal,variants.enhanced,variants.binary])results.push(await worker.recognize(source));
-  results.sort((a,b)=>(b.data.confidence||0)-(a.data.confidence||0));
+  const results=[await worker.recognize(variants.normal)];
+  if((results[0].data.confidence||0)<68)results.push(await worker.recognize(variants.enhanced));
+  if((results[0].data.confidence||0)<45)results.push(await worker.recognize(variants.binary));
   const best=results[0];
   const combined=[...new Set(results.map(result=>result.data.text||'').join('\n').split(/\n/).map(line=>line.trim()).filter(Boolean))].join('\n');
   const confidence=best.data.confidence||0;
@@ -159,7 +159,7 @@ async function inspectFrame(){
   await findMatches(combined,best);
 }
 function tokens(value){
-  return String(value||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,' ').split(/s+/).filter(token=>token.length>1&&!['pokemon','basic','stage','weakness','resistance','retreat','ability','trainer','illustrator','rule','card','evolves','from','energy'].includes(token));
+  return String(value||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,' ').split(/\s+/).filter(token=>token.length>1&&!['pokemon','basic','stage','weakness','resistance','retreat','ability','trainer','illustrator','rule','card','evolves','from','energy'].includes(token));
 }
 function score(card,text){
   const input=tokens(text);
@@ -171,25 +171,22 @@ function score(card,text){
   return hits+nameHits*5+(name.length&&nameHits===name.length?12:0);
 }
 function queries(text,best){
-  const lines=(best?.data?.lines||[]).map(line=>({text:(line.text||'').trim(),y:line.bbox?.y0??999,height:(line.bbox?.y1??0)-(line.bbox?.y0??0)})).filter(line=>line.text.length>=3&&line.text.length<=36);
+  const lines=(best?.data?.lines||[]).map(line=>({text:(line.text||'').trim(),y:line.bbox?.y0??999,height:(line.bbox?.y1??0)-(line.bbox?.y0??0)})).filter(line=>line.text.length>=2&&line.text.length<=36);
   lines.sort((a,b)=>a.y-b.y);
   const top=lines.filter(line=>line.y<canvas.height*.52).sort((a,b)=>b.height-a.height).map(line=>line.text);
-  const all=text.split(/\n/).map(line=>line.replace(/[^A-Za-z0-9 -]/g,' ').trim()).filter(line=>line.length>=3&&line.length<=36);
-  return [...new Set([...top,...all].map(line=>line.replace(/\s+/g,' ').trim()).filter(line=>tokens(line).length>0))].slice(0,8);
+  const all=text.split(/\n/).map(line=>line.replace(/[^A-Za-z0-9 -]/g,' ').trim()).filter(line=>line.length>=2&&line.length<=36);
+  const wordVariants=all.flatMap(line=>tokens(line).filter(token=>token.length>=3&&!/^\d+$/.test(token)).flatMap(token=>[token,token.replace(/1/g,'l'),token.replace(/0/g,'o'),token.replace(/5/g,'s'),token.replace(/8/g,'b')]));
+  return [...new Set([...top,...all,...wordVariants].map(line=>line.replace(/\s+/g,' ').trim()).filter(line=>tokens(line).length>0))].slice(0,10);
 }
 async function findMatches(text,best){
   const searchTerms=queries(text,best);
-  let briefs=[];
-  for(const term of searchTerms){
+  const responses=await Promise.all(searchTerms.map(async term=>{
     try{
       const response=await fetch(API+'/cards?name='+encodeURIComponent(term));
-      if(response.ok){
-        const cards=await response.json();
-        if(Array.isArray(cards))briefs.push(...cards.slice(0,18));
-      }
-    }catch{}
-    if(briefs.length>=65)break;
-  }
+      return response.ok?await response.json():[];
+    }catch{return []}
+  }));
+  const briefs=responses.flatMap(cards=>Array.isArray(cards)?cards.slice(0,18):[]);
   const unique=[...new Map(briefs.map(card=>[card.id,card])).values()].slice(0,30);
   if(!unique.length){
     $('#scannerMatches').innerHTML='<div class="info-card"><strong>No database candidates yet</strong><p>Try again or search for the Pokémon name manually.</p></div>';
