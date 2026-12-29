@@ -7,7 +7,7 @@ const STABLE_REQUIRED=2;
 const OCR_MAX_WIDTH=1400;
 const $=selector=>document.querySelector(selector);
 let stream=null,worker=null,busy=false,timer=null,lastText='',lastRun=0,lastLookupKey='',lastLookupAt=0,candidateHistory=[],visionBusy=false,lastVisionAt=0,scanGeneration=0,activeController=null;
-const searchCache=new Map(),detailCache=new Map();
+const searchCache=new Map(),detailCache=new Map(),nameCanvas=document.createElement('canvas'),nameCtx=nameCanvas.getContext('2d',{willReadFrequently:true});
 const start=$('#startCamera'),stop=$('#stopCamera'),video=$('#scannerVideo'),canvas=$('#scannerCanvas'),ctx=canvas?.getContext('2d',{willReadFrequently:true});
 
 function guide(title,body,kind='normal'){
@@ -134,7 +134,23 @@ function drawVariantsFromSource(source){
     data[index]=data[index+1]=data[index+2]=value;
   }
   ctx.putImageData(image,0,0);
-  return {normal,enhanced,binary:canvas.toDataURL('image/png')};
+  const nameHeight=Math.round(cropHeight*.30);
+  const nameScale=Math.min(1.35,OCR_MAX_WIDTH/cropWidth);
+  nameCanvas.width=Math.max(1,Math.round(cropWidth*nameScale));
+  nameCanvas.height=Math.max(1,Math.round(nameHeight*nameScale));
+  nameCtx.filter='none';
+  nameCtx.drawImage(source,cropX,cropY,cropWidth,nameHeight,0,0,nameCanvas.width,nameCanvas.height);
+  const nameNormal=nameCanvas.toDataURL('image/jpeg',.96);
+  const nameImage=nameCtx.getImageData(0,0,nameCanvas.width,nameCanvas.height);
+  const nameData=nameImage.data;
+  for(let index=0;index<nameData.length;index+=4){
+    const gray=.299*nameData[index]+.587*nameData[index+1]+.114*nameData[index+2];
+    const contrast=Math.max(0,Math.min(255,(gray-118)*1.8+128));
+    nameData[index]=nameData[index+1]=nameData[index+2]=contrast;
+  }
+  nameCtx.putImageData(nameImage,0,0);
+  const nameEnhanced=nameCanvas.toDataURL('image/jpeg',.98);
+  return {normal,enhanced,binary:canvas.toDataURL('image/png'),nameNormal,nameEnhanced};
 }
 function drawVariants(){return drawVariantsFromSource(video)}
 async function identifyWithVision(dataUrl,signal){
@@ -186,8 +202,9 @@ async function recognizeVariants(variants,generation,controller,source,forceStab
   }
   if(!current(generation))return;
   guide(source==='Photo OCR'?'Reading the card photo':'Reading the card','Trying the focused card region and enhanced text versions.','good');
-  const results=[await worker.recognize(variants.normal)];
-  if((results[0].data.confidence||0)<68)results.push(await worker.recognize(variants.enhanced));
+  const results=[await worker.recognize(variants.nameNormal||variants.normal)];
+  if((results[0].data.confidence||0)<68)results.push(await worker.recognize(variants.nameEnhanced||variants.enhanced));
+  if((results[0].data.confidence||0)<58)results.push(await worker.recognize(variants.normal));
   if((results[0].data.confidence||0)<45)results.push(await worker.recognize(variants.binary));
   if(!current(generation))return;
   const best=results[0];
@@ -198,7 +215,10 @@ async function recognizeVariants(variants,generation,controller,source,forceStab
   else if(confidence<58)guide('Partial text found','Checking possible card matches.','normal');
   else guide('Checking card database','Text found. Looking for the closest printings.','good');
   const now=Date.now();
-  if(!forceStable&&combined===lastText&&now-lastRun<1600)return;
+  if(!forceStable&&combined===lastText&&now-lastRun<1600){
+    await findMatches(combined,best,generation,signal,source,forceStable);
+    return;
+  }
   lastText=combined;
   lastRun=now;
   await findMatches(combined,best,generation,signal,source,forceStable);
@@ -243,10 +263,8 @@ async function lookupDetail(id,signal){
 async function findMatches(text,best,generation,signal,source='Browser OCR',forceStable=false){
   const searchTerms=queries(text,best);
   const lookupKey=[...new Set(tokens(text))].sort().join('|');
-  const now=Date.now();
-  if(!forceStable&&lookupKey===lastLookupKey&&now-lastLookupAt<4000)return;
   lastLookupKey=lookupKey;
-  lastLookupAt=now;
+  lastLookupAt=Date.now();
   const responses=await Promise.all(searchTerms.map(term=>lookupSearch(term,signal)));
   if(!current(generation))return;
   const briefs=responses.flatMap(cards=>cards.slice(0,12));

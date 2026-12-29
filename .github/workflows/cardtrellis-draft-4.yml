@@ -1,0 +1,36 @@
+name: CardTrellis draft 4 validation
+on:
+  push:
+    branches:
+      - codex/cardtrellis-draft-4
+  pull_request:
+    branches:
+      - codex/cardtrellis-draft-4
+  workflow_dispatch:
+jobs:
+  validate-cardtrellis:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check JavaScript syntax
+        run: |
+          node --check app.js
+          node --check scanner.js
+          node --check sync.js
+          node --check sw.js
+      - name: Check scanner safeguards
+        run: |
+          grep -q "SCAN_INTERVAL=900" scanner.js
+          grep -q "nameNormal" scanner.js
+          grep -q "searchCache" scanner.js
+          grep -q "AbortController" scanner.js
+          grep -q "CardTrellisRecognizeImage" scanner.js
+          grep -q "camera-stage.camera-on .camera-placeholder" styles.css
+          grep -q "No demo cards are loaded" cardtrellis-draft-4.html
+          if grep -Eq "Charizard.*quantity|Pikachu.*quantity|demoCards|sampleCards" app.js; then
+            echo "Bundled sample collection data detected"
+            exit 1
+          fi
