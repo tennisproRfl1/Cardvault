@@ -162,6 +162,19 @@ async function recognizeVisual(source,box,token){
   show(resolved,confident);
   guide(confident?'Visual match found':'Possible visual matches','Check the artwork, set and number before adding.');
   lastId=resolved[0].id;lastSeen=Date.now();
+  if(!confident){
+    try{
+      const worker=await getWorker();if(token!==generation)return true;
+      const nameResult=await worker.recognize(region(box,.15,.015,.70,.12,520,100));
+      const numberResult=await worker.recognize(region(box,.04,.90,.44,.085,420,90));
+      if(token!==generation)return true;
+      const name=normalize(nameResult.data.text),number=(numberResult.data.text||'').match(/\b\d{1,3}\b/g)||[];
+      const refined=resolved.map((card,index)=>({card,rank:ranked[index].distance
+        -(name&&name.includes(normalize(card.name))?.35:0)
+        -(number.some(value=>Number(value)===Number(card.localId))?.45:0)})).sort((left,right)=>left.rank-right.rank);
+      show(refined.map(item=>item.card),false);
+    }catch{}
+  }
   return true;
 }
 function reference(card){
