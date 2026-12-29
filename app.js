@@ -166,18 +166,32 @@ function renderSets(){
   }).join(''):'<div class="empty-mark">+</div><strong>No sets represented yet</strong><p>Add a real card to start a set group.</p>';
 }
 async function loadSetCatalog(){
+  const ids=[...new Set(collection.map(card=>card.setId||card.id?.split('/')[0]).filter(Boolean))];
   try{
     const response=await fetch(API+'/sets');
-    if(!response.ok)throw Error('set catalogue unavailable');
-    const sets=await response.json();
-    if(!Array.isArray(sets))throw Error('invalid set catalogue');
-    setCatalog=new Map(sets.map(set=>[set.id||set.name,set]));
-    sets.forEach(set=>{if(set.name)setCatalog.set(set.name,set)});
-    localStorage.setItem(SETS_KEY,JSON.stringify(sets));
-    renderSets();
-  }catch{
-    if(setCatalog.size)renderSets();
+    if(response.ok){
+      const sets=await response.json();
+      if(Array.isArray(sets)){
+        setCatalog=new Map(sets.map(set=>[set.id||set.name,set]));
+        sets.forEach(set=>{if(set.name)setCatalog.set(set.name,set)});
+        localStorage.setItem(SETS_KEY,JSON.stringify(sets));
+      }
+    }
+  }catch{}
+  for(const id of ids){
+    const current=setCatalog.get(id);
+    if(current?.cardCount?.total||current?.cardCount||current?.total)continue;
+    try{
+      const response=await fetch(API+'/sets/'+encodeURIComponent(id));
+      if(!response.ok)continue;
+      const set=await response.json();
+      if(set?.id||set?.name){
+        setCatalog.set(set.id||id,set);
+        if(set.name)setCatalog.set(set.name,set);
+      }
+    }catch{}
   }
+  renderSets();
 }
 async function refreshLiveRates(){
   try{
