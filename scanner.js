@@ -1,10 +1,12 @@
 (()=>{
 const api='https://api.tcgdex.net/v2/en';
+const indexBase='https://raw.githubusercontent.com/tennisproRfl1/Cardvault/codex/cardtrellis-visual-index/visual-index/';
 const element=id=>document.getElementById(id);
 const video=element('scannerVideo'),stage=element('cameraStage');
 const frame=document.createElement('canvas'),context=frame.getContext('2d',{willReadFrequently:true});
 const crop=document.createElement('canvas'),cropContext=crop.getContext('2d',{willReadFrequently:true});
 let stream=null,workerPromise=null,timer=null,generation=0,indexPromise=null,lastId='',lastSeen=0;
+let visualPromise=null;
 const details=new Map(),features=new Map();
 function guide(title,message){element('guidanceTitle').textContent=title;element('guidanceText').textContent=message}
 function progress(show,message=''){element('scanProgress').classList.toggle('hidden',!show);element('scanProgressText').textContent=message}
@@ -49,11 +51,19 @@ function draw(source){
 }
 function locate(){
   const width=frame.width,height=frame.height;
+  if(Math.abs(width/height-.716)<.045)return {x:0,y:0,width,height};
   const pixels=context.getImageData(0,0,width,height).data;
   const columns=new Uint32Array(width),rows=new Uint32Array(height);
+  const corners=[null,null,null,null],extremes=[Infinity,-Infinity,-Infinity,Infinity];
   for(let y=0;y<height;y+=2)for(let x=0;x<width;x+=2){
     const offset=(y*width+x)*4,red=pixels[offset],green=pixels[offset+1],blue=pixels[offset+2];
-    if(red>135&&green>105&&red>blue*1.22&&green>blue*1.18&&red>green*.88){columns[x]++;rows[y]++}
+    if(red>135&&green>105&&red>blue*1.22&&green>blue*1.18&&red>green*.88){
+      columns[x]++;rows[y]++;
+      const scores=[x+y,x-y,x+y,x-y];
+      for(let index=0;index<4;index++)if(index===0||index===3?scores[index]<extremes[index]:scores[index]>extremes[index]){
+        extremes[index]=scores[index];corners[index]={x,y};
+      }
+    }
   }
   function bounds(counts,minimum){
     const active=[];for(let index=0;index<counts.length;index++)if(counts[index]>=minimum)active.push(index);
@@ -63,7 +73,7 @@ function locate(){
   if(horizontal&&vertical){
     const [left,right]=horizontal,[top,bottom]=vertical,boxWidth=right-left,boxHeight=bottom-top;
     if(boxWidth>width*.18&&boxHeight>height*.25&&boxWidth/boxHeight>.48&&boxWidth/boxHeight<.95){
-      return {x:left,y:top,width:boxWidth,height:boxHeight};
+      return {x:left,y:top,width:boxWidth,height:boxHeight,corners:corners.every(Boolean)?corners:null};
     }
   }
   const boxHeight=Math.min(height*.88,width*.88/.716),boxWidth=boxHeight*.716;
@@ -86,6 +96,74 @@ function descriptor(source,box){
   return values;
 }
 function imageDistance(left,right){let total=0;for(let index=0;index<left.length;index++)total+=Math.abs(left[index]-right[index]);return total/left.length}
+function visualSignature(source,box){
+  const sample=document.createElement('canvas');sample.width=24;sample.height=36;
+  const drawing=sample.getContext('2d',{willReadFrequently:true});
+  if(box.corners){
+    const [topLeft,topRight,bottomRight,bottomLeft]=box.corners;
+    const sourcePixels=context.getImageData(0,0,frame.width,frame.height).data;
+    const image=drawing.createImageData(24,36);
+    for(let row=0;row<36;row++)for(let column=0;column<24;column++){
+      const across=(column+.5)/24,down=(row+.5)/36;
+      const x=Math.round((1-down)*(topLeft.x*(1-across)+topRight.x*across)+down*(bottomLeft.x*(1-across)+bottomRight.x*across));
+      const y=Math.round((1-down)*(topLeft.y*(1-across)+topRight.y*across)+down*(bottomLeft.y*(1-across)+bottomRight.y*across));
+      const offset=(Math.max(0,Math.min(frame.height-1,y))*frame.width+Math.max(0,Math.min(frame.width-1,x)))*4;
+      const target=(row*24+column)*4;
+      for(let channel=0;channel<4;channel++)image.data[target+channel]=sourcePixels[offset+channel];
+    }
+    drawing.putImageData(image,0,0);
+  }else drawing.drawImage(source,box.x,box.y,box.width,box.height,0,0,24,36);
+  const pixels=drawing.getImageData(0,0,24,36).data,values=[];
+  for(let row=0;row<12;row++)for(let column=0;column<8;column++){
+    for(let channel=0;channel<3;channel++){
+      let sum=0;
+      for(let subY=0;subY<3;subY++)for(let subX=0;subX<3;subX++)sum+=pixels[((row*3+subY)*24+column*3+subX)*4+channel];
+      values.push(Math.min(15,Math.round(sum/9/17)));
+    }
+  }
+  return values;
+}
+function unpackSignature(encoded){
+  const bytes=atob(encoded),values=[];
+  for(let index=0;index<bytes.length;index++){const byte=bytes.charCodeAt(index);values.push(byte>>4,byte&15)}
+  return values;
+}
+function visualDistance(left,right){
+  let difference=0;
+  for(let index=0;index<left.length;index++)difference+=left[index]-right[index];
+  const shift=Math.max(-2,Math.min(2,difference/left.length));
+  let error=0;
+  for(let index=0;index<left.length;index++)error+=Math.abs(left[index]-right[index]-shift);
+  return error/left.length;
+}
+function visualIndex(){
+  if(!visualPromise)visualPromise=(async()=>{
+    let records=window.CARDTRELLIS_EMBEDDED_INDEX;
+    if(!records){
+      const manifest=await getJson(indexBase+'manifest.json');
+      const parts=await Promise.all(manifest.parts.map(part=>getJson(indexBase+part)));
+      records=parts.flat();
+    }
+    return records.map(([id,hash])=>({id,values:unpackSignature(hash)}));
+  })().catch(error=>{visualPromise=null;throw error});
+  return visualPromise;
+}
+async function recognizeVisual(source,box,token){
+  const [index,cards]=await Promise.all([visualIndex(),catalogue()]);
+  if(token!==generation)return true;
+  const input=visualSignature(frame,box);
+  const ranked=index.map(record=>({id:record.id,distance:visualDistance(input,record.values)})).sort((left,right)=>left.distance-right.distance).slice(0,6);
+  const lookup=new Map(cards.map(card=>[card.id,card]));
+  const matches=ranked.map(record=>lookup.get(record.id)).filter(Boolean);
+  if(!matches.length||ranked[0].distance>3.1)return false;
+  const resolved=await Promise.all(matches.slice(0,4).map(detail));
+  if(token!==generation)return true;
+  const confident=ranked[0].distance<1.6&&ranked[1].distance-ranked[0].distance>.18;
+  show(resolved,confident);
+  guide(confident?'Visual match found':'Possible visual matches','Check the artwork, set and number before adding.');
+  lastId=resolved[0].id;lastSeen=Date.now();
+  return true;
+}
 function reference(card){
   if(!features.has(card.id))features.set(card.id,new Promise((resolve,reject)=>{
     if(!card.image){reject(Error('No artwork'));return}
@@ -108,7 +186,10 @@ function show(cards,stable){
     const info=document.createElement('div');info.className='result-meta';
     const title=document.createElement('strong');title.textContent=card.name;
     const description=document.createElement('p');description.textContent=(card.set?.name||card.set?.id||'Set unknown')+' · #'+card.localId;
-    info.append(title,description);
+    const price=document.createElement('small');const market=card.pricing?.cardmarket;
+    const value=market?.trend??market?.avg;
+    price.textContent=typeof value==='number'?'Cardmarket reference €'+value.toFixed(2):'Price unavailable';
+    info.append(title,description,price);
     const button=document.createElement('button');button.className='add-button';button.textContent='Review & add';
     button.onclick=()=>window.CardTrellisAddCard?.(card);
     row.append(image,info,button);container.append(row);
@@ -117,6 +198,10 @@ function show(cards,stable){
 }
 async function recognize(source,token){
   const box=draw(source);
+  try{if(await recognizeVisual(source,box,token))return}catch(error){
+    guide('Visual index unavailable','Trying text recognition. Check your connection if this continues.');
+  }
+  if(token!==generation)return;
   const input=descriptor(frame,box);
   const nameImage=region(box,.17,.015,.60,.115,520,100);
   const worker=await getWorker();if(token!==generation)return;
@@ -176,7 +261,7 @@ element('startCamera').onclick=async()=>{
     stream=acquired;video.srcObject=stream;await video.play();stage.classList.add('camera-on');
     element('startCamera').disabled=true;element('stopCamera').disabled=false;
     guide('Preparing recognition','The first scan downloads the text model and card catalogue.');progress(true,'Loading recognition');
-    await Promise.all([getWorker(),catalogue()]);if(token!==generation)return;
+    await Promise.all([visualIndex(),catalogue()]);if(token!==generation)return;
     progress(false);guide('Looking for a card','Place one upright card inside the frame.');tick(token);
   }catch(error){if(token===generation){stop(false);guide('Could not start scanning',error.message||'Check camera permission.')}}
 };
