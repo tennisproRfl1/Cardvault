@@ -1,4 +1,4 @@
-const CACHE='cardtrellis-v9';
+const CACHE='cardtrellis-v10-free-recognition';
 const CORE=['./','./index.html','./styles.css','./app.js','./manifest.json','./icon.svg','./scanner.js','./sync-config.example.js','./sync.js'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE))));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key))))));

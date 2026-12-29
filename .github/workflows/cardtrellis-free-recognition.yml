@@ -1,0 +1,37 @@
+name: CardTrellis free recognition validation
+on:
+  push:
+    branches:
+      - codex/cardtrellis-free-recognition
+  pull_request:
+    branches:
+      - codex/cardtrellis-free-recognition
+  workflow_dispatch:
+jobs:
+  validate-cardtrellis:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check JavaScript syntax
+        run: |
+          node --check app.js
+          node --check scanner.js
+          node --check sync.js
+          node --check sw.js
+      - name: Check free recognition safeguards
+        run: |
+          test -s index.html
+          test -s cardtrellis-free-recognition.html
+          test -s scanner.js
+          grep -q "SCAN_INTERVAL=900" scanner.js
+          grep -q "loadNameIndex" scanner.js
+          grep -q "loadVisualModel" scanner.js
+          grep -q "visualRank" scanner.js
+          grep -q "No demo cards are loaded" cardtrellis-free-recognition.html
+          if grep -Eq "sample|demo.*card|Charizard.*quantity|Pikachu.*quantity" app.js; then
+            echo "Bundled sample collection data detected"
+            exit 1
+          fi

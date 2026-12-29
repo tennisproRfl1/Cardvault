@@ -6,8 +6,8 @@ const STABLE_WINDOW=9000;
 const STABLE_REQUIRED=2;
 const OCR_MAX_WIDTH=1400;
 const $=selector=>document.querySelector(selector);
-let stream=null,worker=null,busy=false,timer=null,lastText='',lastRun=0,lastLookupKey='',lastLookupAt=0,candidateHistory=[],visionBusy=false,lastVisionAt=0,scanGeneration=0,activeController=null;
-const searchCache=new Map(),detailCache=new Map(),nameCanvas=document.createElement('canvas'),nameCtx=nameCanvas.getContext('2d',{willReadFrequently:true});
+let stream=null,worker=null,busy=false,timer=null,lastText='',lastRun=0,lastLookupKey='',lastLookupAt=0,candidateHistory=[],visionBusy=false,lastVisionAt=0,scanGeneration=0,activeController=null,visualModelPromise=null,nameIndexPromise=null,lastVisualFrame='';
+const searchCache=new Map(),detailCache=new Map(),visualCache=new Map(),nameCanvas=document.createElement('canvas'),nameCtx=nameCanvas.getContext('2d',{willReadFrequently:true});
 const start=$('#startCamera'),stop=$('#stopCamera'),video=$('#scannerVideo'),canvas=$('#scannerCanvas'),ctx=canvas?.getContext('2d',{willReadFrequently:true});
 
 function guide(title,body,kind='normal'){
@@ -28,6 +28,7 @@ function resetRecognition(){
   lastLookupKey='';
   lastLookupAt=0;
   candidateHistory=[];
+  lastVisualFrame='';
 }
 function hasStableCandidate(card,rank,runnerUpRank=0){
   const key=card?.id||card?.name;
@@ -185,6 +186,7 @@ async function inspectFrame(generation){
 }
 async function recognizeVariants(variants,generation,controller,source,forceStable){
   const signal=controller.signal;
+  lastVisualFrame=variants.normal||lastVisualFrame;
   if(VISION_PROXY&&!visionBusy&&Date.now()-lastVisionAt>1400){
     visionBusy=true;
     lastVisionAt=Date.now();
@@ -243,6 +245,117 @@ function queries(text,best){
   const wordVariants=all.flatMap(line=>tokens(line).filter(token=>token.length>=3&&!/^\d+$/.test(token)).flatMap(token=>[token,token.replace(/1/g,'l'),token.replace(/0/g,'o'),token.replace(/5/g,'s'),token.replace(/8/g,'b')]));
   return [...new Set([...top,...all,...wordVariants].map(line=>line.replace(/\s+/g,' ').trim()).filter(line=>tokens(line).length>0))].slice(0,5);
 }
+
+function normalizeName(value){
+  return String(value||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/1/g,'l').replace(/0/g,'o').replace(/5/g,'s').replace(/8/g,'b').replace(/[^a-z0-9]/g,'');
+}
+function editDistance(left,right){
+  const previous=Array.from({length:right.length+1},(_,index)=>index);
+  for(let row=1;row<=left.length;row++){
+    let diagonal=previous[0];
+    previous[0]=row;
+    for(let column=1;column<=right.length;column++){
+      const saved=previous[column];
+      previous[column]=left[row-1]===right[column-1]?diagonal:Math.min(previous[column]+1,previous[column-1]+1,diagonal+1);
+      diagonal=saved;
+    }
+  }
+  return previous[right.length];
+}
+function nameSimilarity(query,name){
+  const left=normalizeName(query),right=normalizeName(name);
+  if(!left||!right)return 0;
+  if(left===right)return 1;
+  if(right.includes(left)||left.includes(right))return .94;
+  return 1-editDistance(left,right)/Math.max(left.length,right.length);
+}
+async function loadNameIndex(signal){
+  if(nameIndexPromise)return nameIndexPromise;
+  nameIndexPromise=fetch(API+'/cards?pagination:itemsPerPage=100000',{signal}).then(response=>{
+    if(!response.ok)throw Error('Card name index unavailable');
+    return response.json();
+  }).then(cards=>Array.isArray(cards)?cards:[]).catch(error=>{
+    nameIndexPromise=null;
+    if(error.name==='AbortError')throw error;
+    return [];
+  });
+  return nameIndexPromise;
+}
+async function recoverNames(text,best,signal){
+  const raw=[...queries(text,best),...tokens(text)].filter(value=>value.length>=3);
+  if(!raw.length)return [];
+  const cards=await loadNameIndex(signal);
+  const names=[...new Map(cards.filter(card=>card?.name).map(card=>[normalizeName(card.name),card.name])).values()];
+  const recovered=[];
+  for(const query of raw){
+    const matches=names.map(name=>({name,score:nameSimilarity(query,name)})).filter(item=>item.score>=.72).sort((left,right)=>right.score-left.score).slice(0,3);
+    recovered.push(...matches.map(item=>item.name));
+  }
+  return [...new Set(recovered)].slice(0,8);
+}
+function loadScript(src){
+  return new Promise((resolve,reject)=>{
+    const existing=[...document.scripts].find(script=>script.src===src);
+    if(existing){existing.addEventListener('load',resolve,{once:true});existing.addEventListener('error',reject,{once:true});if(existing.dataset.loaded==='yes')resolve();return}
+    const script=document.createElement('script');
+    script.src=src;
+    script.onload=()=>{script.dataset.loaded='yes';resolve()};
+    script.onerror=()=>reject(Error('Local visual model could not load'));
+    document.head.appendChild(script);
+  });
+}
+async function loadVisualModel(){
+  if(visualModelPromise)return visualModelPromise;
+  visualModelPromise=(async()=>{
+    if(!window.tf)await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js');
+    if(!window.mobilenet)await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js');
+    return window.mobilenet.load({version:2,alpha:.5});
+  })().catch(error=>{visualModelPromise=null;throw error});
+  return visualModelPromise;
+}
+function loadImage(source){
+  return new Promise((resolve,reject)=>{
+    const image=new Image();
+    image.crossOrigin='anonymous';
+    image.onload=()=>resolve(image);
+    image.onerror=()=>reject(Error('Card artwork could not load'));
+    image.src=source;
+  });
+}
+async function embedding(model,source){
+  const image=await loadImage(source);
+  const tensor=model.infer(image,true);
+  const values=Array.from(tensor.dataSync());
+  tensor.dispose();
+  return values;
+}
+function cosine(left,right){
+  let dot=0,leftNorm=0,rightNorm=0;
+  for(let index=0;index<Math.min(left.length,right.length);index++){
+    dot+=left[index]*right[index];
+    leftNorm+=left[index]*left[index];
+    rightNorm+=right[index]*right[index];
+  }
+  return dot/(Math.sqrt(leftNorm)*Math.sqrt(rightNorm)||1);
+}
+async function visualRank(ranked,dataUrl,signal){
+  if(!ranked.length||signal.aborted)return {ranked,used:false};
+  const model=await loadVisualModel();
+  const input=await embedding(model,dataUrl);
+  const scored=await Promise.all(ranked.slice(0,8).map(async item=>{
+    if(signal.aborted)throw Error('AbortError');
+    const url=item.card?.image?item.card.image.replace(/\/+$/,'')+'/low.webp':'';
+    if(!url)return {...item,visual:0};
+    try{
+      let vector=visualCache.get(item.card.id);
+      if(!vector){vector=await embedding(model,url);visualCache.set(item.card.id,vector)}
+      const visual=cosine(input,vector);
+      return {...item,visual,score:item.score+Math.max(0,visual)*10};
+    }catch{return {...item,visual:0}}
+  }));
+  return {ranked:scored.sort((left,right)=>right.score-left.score),used:scored.some(item=>item.visual>0)};
+}
+
 async function lookupSearch(term,signal){
   const key=term.toLowerCase();
   if(searchCache.has(key))return searchCache.get(key);
@@ -265,21 +378,46 @@ async function findMatches(text,best,generation,signal,source='Browser OCR',forc
   const lookupKey=[...new Set(tokens(text))].sort().join('|');
   lastLookupKey=lookupKey;
   lastLookupAt=Date.now();
-  const responses=await Promise.all(searchTerms.map(term=>lookupSearch(term,signal)));
+  let responses=await Promise.all(searchTerms.map(term=>lookupSearch(term,signal)));
   if(!current(generation))return;
-  const briefs=responses.flatMap(cards=>cards.slice(0,12));
-  const unique=[...new Map(briefs.map(card=>[card.id,card])).values()].slice(0,24);
+  let briefs=responses.flatMap(cards=>cards.slice(0,18));
+  let unique=[...new Map(briefs.map(card=>[card.id,card])).values()].slice(0,32);
+  let recovered=[];
+  if(!unique.length||(best?.data?.confidence||0)<56){
+    recovered=await recoverNames(text,best,signal);
+    if(recovered.length){
+      const recoveredResponses=await Promise.all(recovered.map(term=>lookupSearch(term,signal)));
+      responses=[...responses,...recoveredResponses];
+      briefs=responses.flatMap(cards=>cards.slice(0,18));
+      unique=[...new Map(briefs.map(card=>[card.id,card])).values()].slice(0,32);
+    }
+  }
+  if(!current(generation))return;
   if(!unique.length){
     $('#scannerMatches').innerHTML='<div class="info-card"><strong>No database candidates yet</strong><p>Try again or search for the Pokémon name manually.</p></div>';
-    guide('No match found yet','The scan was not rejected. You can try again or search manually.','warn');
+    guide('No match found yet','The scan is still learning the text. Try a brighter angle or use manual search.','warn');
     return;
   }
   const details=(await Promise.all(unique.map(card=>lookupDetail(card.id,signal)))).filter(Boolean);
   if(!current(generation))return;
-  const ranked=details.map(card=>({card,score:score(card,text)})).sort((a,b)=>b.score-a.score).slice(0,6);
+  let ranked=details.map(card=>({card,score:score(card,text+' '+recovered.join(' '))})).sort((left,right)=>right.score-left.score).slice(0,8);
+  let visualUsed=false;
+  const ambiguous=ranked.length>1&&(ranked[0].score-ranked[1].score<7||(best?.data?.confidence||0)<56);
+  if(ambiguous||forceStable){
+    try{
+      const visual=await visualRank(ranked,lastVisualFrame,signal);
+      ranked=visual.ranked;
+      visualUsed=visual.used;
+    }catch(error){
+      if(error.message==='AbortError')throw error;
+    }
+  }
+  if(!current(generation))return;
   const stable=forceStable||Boolean(ranked[0]&&hasStableCandidate(ranked[0].card,ranked[0].score,ranked[1]?.score||0));
-  renderMatches(ranked,stable,source);
-  if(stable)guide('Card recognised automatically','The same match is ready. Confirm the details before adding it.','good');
+  const resultSource=visualUsed?'Local visual match + OCR':source;
+  renderMatches(ranked.slice(0,6),stable,resultSource);
+  if(stable)guide('Card recognised automatically','The same match is ready. Confirm the name, set and number before adding it.','good');
+  else if(recovered.length)guide('Card name recovered','Correcting difficult text locally and checking the closest printings.','normal');
   else guide('Possible matches found','Hold the card steady for one more frame to stabilise the result.','normal');
 }
 function renderMatches(ranked,stable=false,source='Browser OCR'){
