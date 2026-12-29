@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct CardVaultApp: App {
+struct CardTrellisApp: App {
     @StateObject private var collection = CollectionStore()
 
     var body: some Scene {

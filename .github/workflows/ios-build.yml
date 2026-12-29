@@ -1,4 +1,4 @@
-name: CardVault iOS build check
+name: CardTrellis iOS build check
 
 on:
   push:
@@ -24,4 +24,4 @@ jobs:
         run: xcodegen generate
       - name: Build for iOS Simulator
         working-directory: CardVault-iOS
-        run: xcodebuild -project CardVault.xcodeproj -scheme CardVault -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build
+        run: xcodebuild -project CardTrellis.xcodeproj -scheme CardTrellis -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build
