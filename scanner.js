@@ -5,8 +5,25 @@ const element=id=>document.getElementById(id);
 const video=element('scannerVideo'),stage=element('cameraStage');
 const frame=document.createElement('canvas'),context=frame.getContext('2d',{willReadFrequently:true});
 const crop=document.createElement('canvas'),cropContext=crop.getContext('2d',{willReadFrequently:true});
+const tracking=document.createElement('canvas'),trackingContext=tracking.getContext('2d',{willReadFrequently:true});
 let stream=null,workerPromise=null,timer=null,generation=0,indexPromise=null,lastId='',lastSeen=0;
 let visualPromise=null;
+let stableFrames=0;
+const outline=document.createElementNS('http://www.w3.org/2000/svg','svg');
+const polygon=document.createElementNS('http://www.w3.org/2000/svg','polygon');
+outline.setAttribute('preserveAspectRatio','xMidYMid slice');
+outline.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;display:none';
+polygon.setAttribute('fill','rgba(82,103,216,.10)');polygon.setAttribute('stroke','#5267d8');
+polygon.setAttribute('stroke-width','3');polygon.setAttribute('vector-effect','non-scaling-stroke');
+outline.appendChild(polygon);stage.appendChild(outline);
+function updateOutline(box,width,height){
+  if(!box){outline.style.display='none';return}
+  outline.setAttribute('viewBox','0 0 '+width+' '+height);
+  const points=box.corners||[{x:box.x,y:box.y},{x:box.x+box.width,y:box.y},{x:box.x+box.width,y:box.y+box.height},{x:box.x,y:box.y+box.height}];
+  polygon.setAttribute('points',points.map(point=>point.x+','+point.y).join(' '));
+  polygon.setAttribute('stroke',box.detected?'#5267d8':'#a0a9ba');
+  outline.style.display='block';
+}
 const details=new Map(),features=new Map();
 function guide(title,message){element('guidanceTitle').textContent=title;element('guidanceText').textContent=message}
 function progress(show,message=''){element('scanProgress').classList.toggle('hidden',!show);element('scanProgressText').textContent=message}
@@ -47,15 +64,16 @@ function draw(source){
   const [width,height]=dimensions(source);if(!width||!height)throw Error('Camera image is not ready');
   const scale=Math.min(1,1200/Math.max(width,height));frame.width=Math.round(width*scale);frame.height=Math.round(height*scale);
   context.drawImage(source,0,0,frame.width,frame.height);
-  return locate();
+  return locate(frame,context,source!==video);
 }
-function locate(){
-  const width=frame.width,height=frame.height;
-  if(Math.abs(width/height-.716)<.045)return {x:0,y:0,width,height};
-  const pixels=context.getImageData(0,0,width,height).data;
+function locate(surface,painter,isPhoto=false){
+  const width=surface.width,height=surface.height;
+  if(isPhoto&&Math.abs(width/height-.716)<.045)return {x:0,y:0,width,height,detected:true};
+  const pixels=painter.getImageData(0,0,width,height).data;
   const columns=new Uint32Array(width),rows=new Uint32Array(height);
   const corners=[null,null,null,null],extremes=[Infinity,-Infinity,-Infinity,Infinity];
-  for(let y=0;y<height;y+=2)for(let x=0;x<width;x+=2){
+  const stride=width<400?1:2;
+  for(let y=0;y<height;y+=stride)for(let x=0;x<width;x+=stride){
     const offset=(y*width+x)*4,red=pixels[offset],green=pixels[offset+1],blue=pixels[offset+2];
     if(red>135&&green>105&&red>blue*1.22&&green>blue*1.18&&red>green*.88){
       columns[x]++;rows[y]++;
@@ -69,15 +87,65 @@ function locate(){
     const active=[];for(let index=0;index<counts.length;index++)if(counts[index]>=minimum)active.push(index);
     return active.length?[active[0],active[active.length-1]]:null;
   }
-  const horizontal=bounds(columns,Math.max(3,height*.007)),vertical=bounds(rows,Math.max(3,width*.006));
+  const horizontal=bounds(columns,Math.max(2,height*.003)),vertical=bounds(rows,Math.max(2,width*.003));
   if(horizontal&&vertical){
     const [left,right]=horizontal,[top,bottom]=vertical,boxWidth=right-left,boxHeight=bottom-top;
     if(boxWidth>width*.18&&boxHeight>height*.25&&boxWidth/boxHeight>.48&&boxWidth/boxHeight<.95){
-      return {x:left,y:top,width:boxWidth,height:boxHeight,corners:corners.every(Boolean)?corners:null};
+      return {x:left,y:top,width:boxWidth,height:boxHeight,corners:corners.every(Boolean)?corners:null,detected:true};
     }
   }
+  const edgeBox=detectEdges(pixels,width,height);
+  if(edgeBox)return edgeBox;
   const boxHeight=Math.min(height*.88,width*.88/.716),boxWidth=boxHeight*.716;
-  return {x:(width-boxWidth)/2,y:(height-boxHeight)/2,width:boxWidth,height:boxHeight};
+  return {x:(width-boxWidth)/2,y:(height-boxHeight)/2,width:boxWidth,height:boxHeight,detected:false};
+}
+function detectEdges(pixels,width,height){
+  const scale=Math.min(1,200/Math.max(width,height)),cols=Math.floor(width*scale),rows=Math.floor(height*scale);
+  const gray=new Float32Array(cols*rows);
+  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+    const offset=(Math.floor(y/scale)*width+Math.floor(x/scale))*4;
+    gray[y*cols+x]=pixels[offset]*.299+pixels[offset+1]*.587+pixels[offset+2]*.114;
+  }
+  const at=(x,y)=>gray[Math.max(0,Math.min(rows-1,Math.round(y)))*cols+Math.max(0,Math.min(cols-1,Math.round(x)))];
+  const vertical=(x,y)=>Math.abs(at(x+2,y)-at(x-2,y));
+  const horizontal=(x,y)=>Math.abs(at(x,y+2)-at(x,y-2));
+  let best=null,bestScore=0;
+  for(let boxHeight=Math.min(rows*.94,cols*.94/.716);boxHeight>=rows*.25;boxHeight*=.85){
+    const boxWidth=boxHeight*.716;
+    for(let top=3;top+boxHeight<rows-3;top+=Math.max(4,rows/30)){
+      for(let left=3;left+boxWidth<cols-3;left+=Math.max(4,cols/30)){
+        const edges=[0,0,0,0],inside=[0,0,0,0];
+        for(let step=1;step<=12;step++){
+          const fraction=step/13,x=left+boxWidth*fraction,y=top+boxHeight*fraction;
+          edges[0]+=horizontal(x,top);edges[1]+=vertical(left+boxWidth,y);
+          edges[2]+=horizontal(x,top+boxHeight);edges[3]+=vertical(left,y);
+          inside[0]+=horizontal(x,top+boxHeight*.07);inside[1]+=vertical(left+boxWidth*.07,y);
+          inside[2]+=horizontal(x,top+boxHeight*.93);inside[3]+=vertical(left+boxWidth*.93,y);
+        }
+        const strengths=edges.map(value=>value/12);
+        const score=strengths.reduce((sum,value,index)=>sum+value-inside[index]/12*.55,0)/4;
+        if(Math.min(...strengths)>7&&score>bestScore&&score>13){
+          bestScore=score;best={x:left/scale,y:top/scale,width:boxWidth/scale,height:boxHeight/scale,detected:true};
+        }
+      }
+    }
+  }
+  return best;
+}
+let trackingHandle=null,lastTracking=0;
+function track(time){
+  if(!stream)return;
+  if(video.readyState>=2&&time-lastTracking>140){
+    lastTracking=time;
+    const [width,height]=dimensions(video),scale=Math.min(1,320/Math.max(width,height));
+    if(width&&height){
+      tracking.width=Math.round(width*scale);tracking.height=Math.round(height*scale);
+      trackingContext.drawImage(video,0,0,tracking.width,tracking.height);
+      const box=locate(tracking,trackingContext);
+      updateOutline(box.detected?box:null,tracking.width,tracking.height);
+    }
+  }
+  trackingHandle=requestAnimationFrame(track);
 }
 function region(box,left,top,width,height,outputWidth,outputHeight){
   crop.width=outputWidth;crop.height=outputHeight;
@@ -149,19 +217,23 @@ function visualIndex(){
   return visualPromise;
 }
 async function recognizeVisual(source,box,token){
+  if(!box.detected){guide('Looking for the card','Keep all four edges visible.');stableFrames=0;return true}
   const [index,cards]=await Promise.all([visualIndex(),catalogue()]);
   if(token!==generation)return true;
   const input=visualSignature(frame,box);
   const ranked=index.map(record=>({id:record.id,distance:visualDistance(input,record.values)})).sort((left,right)=>left.distance-right.distance).slice(0,6);
   const lookup=new Map(cards.map(card=>[card.id,card]));
   const matches=ranked.map(record=>lookup.get(record.id)).filter(Boolean);
-  if(!matches.length||ranked[0].distance>3.1)return false;
-  const resolved=await Promise.all(matches.slice(0,4).map(detail));
-  if(token!==generation)return true;
+  if(!matches.length||ranked[0].distance>3.1){
+    stableFrames=0;lastId='';guide('Card outline found','Move closer and reduce reflections while we identify it.');return true;
+  }
   const confident=ranked[0].distance<1.6&&ranked[1].distance-ranked[0].distance>.18;
-  show(resolved,confident);
-  guide(confident?'Visual match found':'Possible visual matches','Check the artwork, set and number before adding.');
-  lastId=resolved[0].id;lastSeen=Date.now();
+  const best=matches[0];
+  function remember(id){
+    stableFrames=lastId===id&&Date.now()-lastSeen<12000?stableFrames+1:1;
+    lastId=id;lastSeen=Date.now();
+  }
+  if(confident)remember(best.id);
   if(!confident){
     try{
       const worker=await getWorker();if(token!==generation)return true;
@@ -169,13 +241,32 @@ async function recognizeVisual(source,box,token){
       const numberResult=await worker.recognize(region(box,.04,.90,.44,.085,420,90));
       if(token!==generation)return true;
       const name=normalize(nameResult.data.text),number=(numberResult.data.text||'').match(/\b\d{1,3}\b/g)||[];
-      const refined=resolved.map((card,index)=>({card,rank:ranked[index].distance
+      const refined=matches.map((card,index)=>({card,rank:ranked[index].distance
         -(name&&name.includes(normalize(card.name))?.35:0)
         -(number.some(value=>Number(value)===Number(card.localId))?.45:0)})).sort((left,right)=>left.rank-right.rank);
-      show(refined.map(item=>item.card),false);
+      if(refined[0].rank<1.6&&refined[1].rank-refined[0].rank>.25&&number.some(value=>Number(value)===Number(refined[0].card.localId))){
+        const verified=refined[0].card;
+        remember(verified.id);
+        if(stableFrames>=2){await register(verified,token);return true}
+      }else{stableFrames=0;lastId=''}
     }catch{}
+    if(token===generation)guide('Card detected','Hold steady. Similar printings need a clearer collector number.');
+    return true;
   }
+  if(stableFrames>=2||source!==video){await register(best,token);return true}
+  guide('Match found','Hold steady for one more scan to save automatically.');
   return true;
+}
+async function register(card,token){
+  const resolved=await detail(card);
+  if(token!==generation)return;
+  if(!resolved?.image||!window.CardTrellisAddCard){guide('Could not save','Card details are unavailable. Try again.');return}
+  stop(false);
+  try{
+    window.CardTrellisAddCard(resolved);
+    const market=resolved.pricing?.cardmarket,value=market?.trend??market?.avg;
+    guide('Saved to your collection',resolved.name+' · '+(resolved.set?.name||'Set unknown')+' #'+resolved.localId+' · '+(typeof value==='number'?'€'+value.toFixed(2)+' Cardmarket reference':'EUR price unavailable')+'. Start camera to scan another.');
+  }catch(error){guide('Could not save',error.message||'Check browser storage and try again.')}
 }
 function reference(card){
   if(!features.has(card.id))features.set(card.id,new Promise((resolve,reject)=>{
@@ -211,50 +302,14 @@ function show(cards,stable){
 }
 async function recognize(source,token){
   const box=draw(source);
-  try{if(await recognizeVisual(source,box,token))return}catch(error){
-    guide('Visual index unavailable','Trying text recognition. Check your connection if this continues.');
+  try{await recognizeVisual(source,box,token)}catch(error){
+    if(token===generation)guide('Recognition unavailable',error.message||'Check your connection and try again.');
   }
-  if(token!==generation)return;
-  const input=descriptor(frame,box);
-  const nameImage=region(box,.17,.015,.60,.115,520,100);
-  const worker=await getWorker();if(token!==generation)return;
-  const result=await worker.recognize(nameImage);
-  if(token!==generation)return;
-  let text=result.data.text||'';
-  if((result.data.confidence||0)<65||!/[a-zA-Z]{4,}/.test(text)){
-    const wider=region(box,.06,.015,.88,.17,700,140);
-    const retry=await worker.recognize(wider);
-    if(token!==generation)return;
-    text+=' '+(retry.data.text||'');
-  }
-  const words=text.match(/[a-zA-Z]{3,}/g)||[];
-  const cards=await catalogue();if(token!==generation)return;
-  const queries=words.map(normalize);
-  if(!queries.length){guide('Looking for the card name','Move closer and keep the top of the card clear.');return}
-  const names=new Map();
-  for(const card of cards){
-    const name=normalize(card.name);if(!name)continue;
-    if(!names.has(name))names.set(name,Math.max(...queries.map(query=>similarity(query,name))));
-  }
-  const bestNames=[...names].filter(entry=>entry[1]>=.68).sort((left,right)=>right[1]-left[1]).slice(0,3);
-  const nameScores=new Map(bestNames);
-  const candidates=cards.filter(card=>nameScores.has(normalize(card.name))).sort((left,right)=>nameScores.get(normalize(right.name))-nameScores.get(normalize(left.name))).slice(0,40);
-  if(!candidates.length){guide('No confident name found','Keep the card upright and move closer. You can also use a card photo.');return}
-  const scored=await Promise.all(candidates.map(async card=>{
-    const referenceFeature=await reference(card);
-    const visual=referenceFeature?imageDistance(input,referenceFeature):100;
-    return {card,score:nameScores.get(normalize(card.name))*100-visual*.65};
-  }));
-  if(token!==generation)return;
-  scored.sort((left,right)=>right.score-left.score);
-  const matched=await Promise.all(scored.slice(0,4).map(item=>detail(item.card)));
-  if(token!==generation)return;
-  const best=matched[0];const stable=best.id===lastId&&Date.now()-lastSeen<12000;
-  lastId=best.id;lastSeen=Date.now();show(matched,stable);
-  guide(stable?'Card match found':'Possible card matches','Check the artwork, set and number before adding.');
 }
 function stop(showMessage=true){
   generation++;clearTimeout(timer);if(stream)stream.getTracks().forEach(track=>track.stop());stream=null;
+  if(trackingHandle!==null)cancelAnimationFrame(trackingHandle);trackingHandle=null;updateOutline(null);stableFrames=0;
+  const fixed=stage.querySelector('.scan-frame');if(fixed)fixed.style.display='';
   video.srcObject=null;stage.classList.remove('camera-on');element('startCamera').disabled=false;element('stopCamera').disabled=true;
   progress(false);lastId='';if(showMessage)guide('Camera stopped','Start the camera when ready.');
 }
@@ -272,6 +327,8 @@ element('startCamera').onclick=async()=>{
     const acquired=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
     if(token!==generation){acquired.getTracks().forEach(track=>track.stop());return}
     stream=acquired;video.srcObject=stream;await video.play();stage.classList.add('camera-on');
+    const fixed=stage.querySelector('.scan-frame');if(fixed)fixed.style.display='none';
+    trackingHandle=requestAnimationFrame(track);
     element('startCamera').disabled=true;element('stopCamera').disabled=false;
     guide('Preparing recognition','The first scan downloads the text model and card catalogue.');progress(true,'Loading recognition');
     await Promise.all([visualIndex(),catalogue()]);if(token!==generation)return;
